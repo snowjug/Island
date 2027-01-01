@@ -47,10 +47,13 @@ try {
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out Rect r);
 public struct Rect { public int Left, Top, Right, Bottom; }
 '@
-    $notch = [Island.Win]::FindWindow('IslandNotchView', $null)
+    # PowerShell would pass $null as an empty title; NullString means "any title"
+    $notch = [Island.Win]::FindWindow('IslandNotchView', [NullString]::Value)
     $q = New-Object Island.Win+Rect
     [void][Island.Win]::GetWindowRect($notch, [ref]$q)
-    if (-not $app -or -not [Island.Win]::IsWindowVisible($notch) -or $q.Right - $q.Left -lt 200) { throw 'the notch is not on screen' }
+    if (-not $app -or -not [Island.Win]::IsWindowVisible($notch) -or $q.Right - $q.Left -lt 200) {
+        throw "the notch is not on screen (running=$([bool]$app) window=$notch visible=$([Island.Win]::IsWindowVisible($notch)) width=$($q.Right - $q.Left))"
+    }
     "notch window at $($q.Left),$($q.Top), $($q.Right - $q.Left) x $($q.Bottom - $q.Top)"
 
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
