@@ -1,6 +1,6 @@
 [package]
 name = "liquid-notch"
-version = "1.6.2"
+version = "1.0.0"
 edition = "2021"
 description = "A liquid glass notch for Windows 11"
 license = "MIT"

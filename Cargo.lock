@@ -233,7 +233,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "liquid-notch"
-version = "1.6.2"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "ring",
