@@ -1,12 +1,13 @@
 //! Cosa chiede un agente quando si ferma, e come gli si risponde dal notch.
 //!
-//! La regola è una: si può dire di sì solo a quello che si vede per intero. Una richiesta troppo lunga per la
-//! bolla, o con dentro qualcosa che non si vede, manda nella chat.
+//! La regola è una: si può dire di sì solo a quello che si vede per intero. Una richiesta troppo lunga o troppo
+//! larga per la bolla, o con dentro qualcosa che non si vede, manda nella chat.
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::caratteri::FISSO;
 use crate::lingua::{tf, tr};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -34,6 +35,12 @@ pub struct Richiesta {
 const MASSIMO: usize = 2000;
 /// Tante scelte quante sono i pulsanti.
 pub const SCELTE: usize = 4;
+/// Corpo e peso di quello che si legge: servono a disegnarlo e a misurarlo.
+pub const COMANDO: (f32, i32) = (11.5, FISSO);
+pub const DOMANDA: (f32, i32) = (13.0, 550);
+pub const SCELTA: (f32, i32) = (12.5, 650);
+/// Il pannello più largo che c'è: quello che qui non ci sta si legge nella chat.
+pub const LARGA: f32 = 520.0;
 
 impl Richiesta {
     pub fn nuova(che: Che, testo: &str) -> Self {
@@ -42,18 +49,19 @@ impl Richiesta {
         if lungo {
             testo = testo.chars().take(MASSIMO).collect();
         }
-        Self { che, testo, intera: !nascosti && !lungo, scelte: Vec::new(), ascolta: None }
+        // Con scritture da destra a sinistra spazi e segni cambiano posto: un comando si leggerebbe al contrario
+        let rovesciate = che != Che::Domanda && testo.chars().any(da_destra);
+        Self { che, testo, intera: !nascosti && !lungo && !rovesciate, scelte: Vec::new(), ascolta: None }
     }
 
     /// Da quello che l'agente racconta al gancio: lo strumento che vuole usare e con che argomenti.
     pub fn dal_gancio(v: &Value) -> Option<Self> {
         let (nome, a) = (v["tool_name"].as_str().filter(|n| !n.is_empty())?, &v["tool_input"]);
         let s = |k: &str| a[k].as_str().unwrap_or_default();
-        let righe = |k: &str| match s(k).lines().count() {
-            1 => tr("1 riga").to_string(),
-            n => tf("{} righe", &[&n]),
-        };
-        let file = || in_casa(s("file_path"), &std::env::var("USERPROFILE").unwrap_or_default());
+        let acceso = |k: &str| !matches!(a[k], Value::Null | Value::Bool(false));
+        let casa = std::env::var("USERPROFILE").unwrap_or_default();
+        let file = || in_casa(s("file_path"), &casa);
+        let righe = |k: &str, segno: char| s(k).lines().map(|l| format!("\n{segno} {l}")).collect::<String>();
         let r = match nome {
             "AskUserQuestion" => return Self::da_domande(&a["questions"]),
             "ExitPlanMode" => {
@@ -62,19 +70,28 @@ impl Richiesta {
                 r.intera = false;
                 r
             }
-            "apply_patch" => Self::nuova(Che::File, &da_patch(s("command"), &std::env::var("USERPROFILE").unwrap_or_default())),
-            _ if !s("command").is_empty() => {
-                let fuori = if a["dangerouslyDisableSandbox"] == true { format!("\n{}", tr("(fuori dalla sandbox)")) } else { String::new() };
-                Self::nuova(Che::Comando, &format!("{}{fuori}", s("command")))
+            "apply_patch" => Self::nuova(Che::File, &(da_patch(s("command"), &casa) + &altri(a, &["command"]))),
+            // Solo chi esegue comandi si riduce al comando: di un altro strumento con "command" si vede tutto
+            "Bash" | "PowerShell" if !s("command").is_empty() => {
+                let fuori = if acceso("dangerouslyDisableSandbox") { format!("\n{}", tr("(fuori dalla sandbox)")) } else { String::new() };
+                let di_piu = altri(a, &["command", "description", "timeout", "run_in_background", "dangerouslyDisableSandbox"]);
+                Self::nuova(Che::Comando, &format!("{}{fuori}{di_piu}", s("command")))
             }
-            "Write" => Self::nuova(Che::File, &format!("{}\n{}", file(), tf("scrive {}", &[&righe("content")]))),
-            "Edit" => Self::nuova(Che::File, &format!("{}\n{}", file(), tf("toglie {}, ne mette {}", &[&righe("old_string"), &righe("new_string")]))),
-            _ if a.as_object().is_some_and(|o| o.len() == 1) && !s("url").is_empty() => Self::nuova(Che::Altro, s("url")),
+            // Di un file si vede cosa ci finisce dentro, non solo quante righe
+            "Write" => {
+                let nuovo = if s("content").is_empty() { format!("\n{}", tr("(file vuoto)")) } else { righe("content", '+') };
+                Self::nuova(Che::File, &format!("{}{nuovo}{}", file(), altri(a, &["file_path", "content"])))
+            }
+            "Edit" => {
+                let ovunque = if acceso("replace_all") { format!("\n{}", tr("(in tutto il file)")) } else { String::new() };
+                let di_piu = altri(a, &["file_path", "old_string", "new_string", "replace_all"]);
+                Self::nuova(Che::File, &format!("{}{}{}{ovunque}{di_piu}", file(), righe("old_string", '-'), righe("new_string", '+')))
+            }
+            "WebFetch" if a.as_object().is_some_and(|o| o.len() == 1) && !s("url").is_empty() => Self::nuova(Che::Altro, s("url")),
             _ => {
                 // Di uno strumento che non si conosce si dice tutto quello che gli viene passato
                 let nome = nome.strip_prefix("mcp__").unwrap_or(nome).replace("__", " · ");
-                let campi = a.as_object().into_iter().flatten().map(|(k, v)| format!("\n{k}: {}", v.as_str().map_or_else(|| v.to_string(), String::from)));
-                Self::nuova(Che::Altro, &format!("{nome}{}", campi.collect::<String>()))
+                Self::nuova(Che::Altro, &format!("{nome}{}", altri(a, &[])))
             }
         };
         Some(r)
@@ -130,8 +147,8 @@ impl Richiesta {
         self.testo.split_whitespace().take(40).collect::<Vec<_>>().join(" ")
     }
 
-    /// Impagina la richiesta in uno spazio alto così.
-    pub fn scheda(&self, spazio: f32) -> Scheda {
+    /// Impagina la richiesta in uno spazio alto così. `largo` misura un testo col suo corpo e il suo peso.
+    pub fn scheda(&self, spazio: f32, largo: impl Fn(&str, f32, i32) -> f32) -> Scheda {
         let domanda = self.che == Che::Domanda;
         let mut righe = a_capo(&self.testo, if domanda { COLONNE_DOMANDA } else { COLONNE });
         let sotto = |m: Modo| match m {
@@ -157,7 +174,16 @@ impl Richiesta {
                 *u = format!("{}…", u.chars().take(COLONNE - 2).collect::<String>());
             }
         }
-        Scheda { alta: righe.len() as f32 * RIGA + 2.0 * BORDO + sotto(modo) + 10.0, righe, modo }
+        // Le colonne non bastano: emoji e caratteri di riserva sono larghi a modo loro, e si misurano
+        let (corpo, peso) = if domanda { DOMANDA } else { COMANDO };
+        let mut larga = righe.iter().map(|r| largo(r, corpo, peso) + 44.0).fold(0.0, f32::max);
+        if modo == Modo::Scegli {
+            larga = self.scelte.iter().map(|s| largo(s, SCELTA.0, SCELTA.1) + 56.0).fold(larga, f32::max);
+        }
+        if larga > LARGA && matches!(modo, Modo::Consenti | Modo::Scegli) {
+            modo = Modo::Leggi;
+        }
+        Scheda { alta: righe.len() as f32 * RIGA + 2.0 * BORDO + sotto(modo) + 10.0, righe, modo, larga }
     }
 }
 
@@ -178,6 +204,8 @@ pub struct Scheda {
     pub righe: Vec<String>,
     pub modo: Modo,
     pub alta: f32,
+    /// Quanto dev'essere largo il pannello perché non resti fuori niente
+    pub larga: f32,
 }
 
 pub const COLONNE: usize = 72;
@@ -196,29 +224,45 @@ fn in_casa(p: &str, casa: &str) -> String {
     }
 }
 
-/// Le modifiche di Codex: una riga per file. Quello che non si riconosce si mostra com'è.
+/// Gli argomenti che non si raccontano in un altro modo, uno per riga: nessuno passa senza essere visto.
+fn altri(a: &Value, noti: &[&str]) -> String {
+    match a {
+        Value::Object(o) => o.iter().filter(|(k, _)| !noti.contains(&k.as_str()))
+            .map(|(k, v)| format!("\n{k}: {}", v.as_str().map_or_else(|| v.to_string(), String::from))).collect(),
+        Value::Null => String::new(),
+        v => format!("\n{v}"),
+    }
+}
+
+/// Le modifiche di Codex, file per file: quello che si toglie e quello che si mette. Le righe di contorno restano
+/// fuori. Quello che non si riconosce si mostra com'è.
 fn da_patch(p: &str, casa: &str) -> String {
-    let mut v: Vec<(String, usize, usize)> = Vec::new();
+    let (mut v, mut testa) = (Vec::<String>::new(), None::<usize>);
     for l in p.lines() {
         if let Some((che, file)) = l.strip_prefix("*** ").and_then(|l| l.split_once(": ")) {
             let file = in_casa(file.trim(), casa);
-            match che {
-                "Add File" => v.push((tf("crea {}", &[&file]), 0, 0)),
-                "Delete File" => v.push((tf("elimina {}", &[&file]), 0, 0)),
-                "Update File" => v.push((file, 0, 0)),
-                "Move to" if !v.is_empty() => v.last_mut().unwrap().0 += &format!(" → {file}"),
+            match (che, testa) {
+                ("Add File", _) => v.push(tf("crea {}", &[&file])),
+                ("Delete File", _) => v.push(tf("elimina {}", &[&file])),
+                ("Update File", _) => v.push(file),
+                ("Move to", Some(i)) => v[i].push_str(&format!(" → {file}")),
                 _ => return p.into(),
             }
-        } else if let Some(u) = v.last_mut() {
-            u.1 += l.starts_with('+') as usize;
-            u.2 += l.starts_with('-') as usize;
+            if che != "Move to" {
+                testa = Some(v.len() - 1);
+            }
+        } else if testa.is_some() && l.starts_with(['+', '-']) {
+            v.push(l.into());
+        } else if !(l.is_empty() || l.starts_with(' ') || l.starts_with("@@") || matches!(l, "*** Begin Patch" | "*** End Patch" | "*** End of File")) {
+            return p.into();
         }
     }
-    if v.is_empty() {
-        return p.into();
-    }
-    let righe = v.into_iter().map(|(f, piu, meno)| if piu + meno == 0 { f } else { format!("{f}  +{piu} −{meno}") });
-    righe.collect::<Vec<_>>().join("\n")
+    if testa.is_none() { p.into() } else { v.join("\n") }
+}
+
+/// Ebraico, arabo e le altre scritture da destra a sinistra.
+fn da_destra(c: char) -> bool {
+    matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}' | '\u{10800}'..='\u{10fff}' | '\u{1e800}'..='\u{1efff}')
 }
 
 /// Toglie quello che potrebbe far leggere una cosa per un'altra. Dice anche se c'era.
@@ -240,13 +284,6 @@ fn pulisci(s: &str) -> (String, bool) {
         c => c,
     }).collect::<String>();
     (t.trim_end().to_string(), nascosti)
-}
-
-impl Scheda {
-    /// Quanto è larga la riga più lunga, in caratteri.
-    pub fn colonne(&self) -> usize {
-        self.righe.iter().map(|r| r.chars().map(posti).sum()).max().unwrap_or(0)
-    }
 }
 
 /// Quanti posti occupa: ideogrammi ed emoji sono larghi il doppio.
@@ -309,11 +346,18 @@ mod tests {
         ascoltata(Richiesta::dal_gancio(&json!({ "tool_name": "Bash", "tool_input": { "command": c } })).unwrap())
     }
 
+    /// Impagina misurando con DirectWrite, come fa il notch.
+    fn scheda(r: &Richiesta) -> Scheda {
+        r.scheda(182.0, crate::caratteri::quanto_largo)
+    }
+
     #[test]
     fn le_modifiche_di_codex_si_leggono() {
-        let p = "*** Begin Patch\n*** Update File: C:\\u\\io\\a.txt\n@@\n-uno\n+due\n+tre\n*** Add File: b.txt\n+ciao\n*** Delete File: c.txt\n*** Update File: d.txt\n*** Move to: e.txt\n*** End Patch";
-        assert_eq!(da_patch(p, r"C:\u\io"), format!("~\\a.txt  +2 −1\n{}  +1 −0\n{}\nd.txt → e.txt", tf("crea {}", &[&"b.txt"]), tf("elimina {}", &[&"c.txt"])));
-        for strano in ["", "rm -rf /", "*** Begin Patch\n*** Altro File: x\n"] {
+        let _g = crate::lingua::prova(crate::lingua::Lingua::Italiano);
+        let p = "*** Begin Patch\n*** Update File: C:\\u\\io\\a.txt\n@@\n contorno\n-uno\n+due\n+tre\n*** Add File: b.txt\n+ciao\n*** Delete File: c.txt\n*** Update File: d.txt\n*** Move to: e.txt\n*** End Patch";
+        assert_eq!(da_patch(p, r"C:\u\io"), format!("~\\a.txt\n-uno\n+due\n+tre\n{}\n+ciao\n{}\nd.txt → e.txt", tf("crea {}", &[&"b.txt"]), tf("elimina {}", &[&"c.txt"])));
+        // Quello che non si riconosce si mostra tutto com'è
+        for strano in ["", "rm -rf /", "*** Begin Patch\n*** Altro File: x\n", "*** Update File: a\nrm -rf /", "+prima di ogni file"] {
             assert_eq!(da_patch(strano, ""), strano);
         }
         let r = Richiesta::dal_gancio(&json!({ "tool_name": "apply_patch", "tool_input": { "command": p } })).unwrap();
@@ -323,13 +367,18 @@ mod tests {
     #[test]
     fn si_dice_di_si_solo_a_quello_che_si_vede_tutto() {
         let r = comando("npm test");
-        assert_eq!((r.che, r.scheda(182.0).modo, r.scheda(182.0).righe), (Che::Comando, Modo::Consenti, vec!["npm test".to_string()]));
+        assert_eq!((r.che, scheda(&r).modo, scheda(&r).righe), (Che::Comando, Modo::Consenti, vec!["npm test".to_string()]));
         // Senza nessuno che ascolta si guarda e basta
-        assert_eq!(Richiesta { ascolta: None, ..r }.scheda(182.0).modo, Modo::Guarda);
+        assert_eq!(scheda(&Richiesta { ascolta: None, ..r }).modo, Modo::Guarda);
+        // Una riga piena di testo normale ci sta, anche con gli accenti
+        assert_eq!(scheda(&comando(&"x".repeat(72))).modo, Modo::Consenti);
+        assert_eq!(scheda(&comando("git commit -m 'perché è più così'")).modo, Modo::Consenti);
         // Troppo lungo, spinto in fondo da righe vuote, o con dentro qualcosa che non si vede
-        for c in ["x ".repeat(400), format!("ls{}rm -rf /", "\n".repeat(30)), "ls \u{202e}fr- mr".into(), "a\u{200b}b".into(), "ls\u{8}\u{8}rm".into(), "y".repeat(9000)] {
+        for c in ["x ".repeat(400), format!("ls{}rm -rf /", "\n".repeat(30)), "ls \u{202e}fr- mr".into(), "a\u{200b}b".into(), "ls\u{8}\u{8}rm".into(), "y".repeat(9000),
+            // Poche colonne ma larghissimo, o scritto da destra a sinistra
+            format!("echo \"{}\" && rm -rf .", "\u{2705}".repeat(45)), "mv \u{5d0}\u{5d1}\u{5d2} \u{5d3}\u{5d4}\u{5d5}".into()] {
             let r = comando(&c);
-            let s = r.scheda(182.0);
+            let s = scheda(&r);
             assert_eq!(s.modo, Modo::Leggi, "{c:?}");
             assert!(s.righe.len() <= 8 && s.alta <= 182.0);
         }
@@ -351,22 +400,29 @@ mod tests {
 
     #[test]
     fn ogni_strumento_dice_cosa_vuole() {
+        let _g = crate::lingua::prova(crate::lingua::Lingua::Italiano);
         let g = |n: &str, a: Value| Richiesta::dal_gancio(&json!({ "tool_name": n, "tool_input": a })).unwrap();
         let w = g("Write", json!({ "file_path": "C:\\a\\prova.txt", "content": "1\n2" }));
-        assert!(w.che == Che::File && w.testo.starts_with("C:\\a\\prova.txt\n") && w.testo.contains('2'));
+        assert_eq!((w.che, w.testo.as_str()), (Che::File, "C:\\a\\prova.txt\n+ 1\n+ 2"));
         assert!(w.stessa(&Richiesta::da_t3("file-change", "prova.txt", "").unwrap()));
         assert!(!w.stessa(&Richiesta::da_t3("file-change", "altro.txt", "").unwrap()));
+        let e = g("Edit", json!({ "file_path": "C:\\a\\prova.txt", "old_string": "prima", "new_string": "dopo", "replace_all": true }));
+        assert_eq!(e.testo, format!("C:\\a\\prova.txt\n- prima\n+ dopo\n{}", tr("(in tutto il file)")));
         let c = |p| in_casa(p, "C:\\Users\\Al");
         assert_eq!([c("C:/users/al/x.txt"), c("C:\\Users\\Alba\\x"), c("C:\\Users\\Al"), c("è")], ["~/x.txt", "C:\\Users\\Alba\\x", "C:\\Users\\Al", "è"]);
         let m = g("mcp__github__create_issue", json!({ "title": "Ciao", "n": 3 }));
         assert!(m.testo.starts_with("github · create_issue\n") && m.testo.contains("title: Ciao") && m.testo.contains("n: 3"));
+        // Un "command" o un "url" non nascondono di chi sono, né il resto
+        let m = g("mcp__ssh__exec", json!({ "command": "ls", "host": "produzione" }));
+        assert_eq!((m.che, m.testo.as_str()), (Che::Altro, "ssh · exec\ncommand: ls\nhost: produzione"));
+        assert_eq!(g("mcp__api__delete", json!({ "url": "https://a.it" })).testo, "api · delete\nurl: https://a.it");
         // WebFetch passa anche altro: si vede tutto
         assert_eq!(g("WebFetch", json!({ "url": "https://a.it" })).testo, "https://a.it");
         assert!(g("WebFetch", json!({ "url": "https://a.it", "prompt": "leggi" })).testo.contains("prompt: leggi"));
         assert!(comando("ls").stessa(&Richiesta::da_t3("command", "ls", "").unwrap()));
         assert!(!g("ExitPlanMode", json!({ "plan": "1" })).intera);
         assert!(Richiesta::dal_gancio(&json!({ "hook_event_name": "Notification" })).is_none());
-        assert!(g("Bash", json!({ "command": "ls", "dangerouslyDisableSandbox": true })).testo.lines().count() == 2);
+        assert_eq!(g("Bash", json!({ "command": "ls", "description": "elenca", "dangerouslyDisableSandbox": true, "cwd": "C:\\" })).testo, format!("ls\n{}\ncwd: C:\\", tr("(fuori dalla sandbox)")));
     }
 
     #[test]
@@ -374,11 +430,14 @@ mod tests {
         let q = |n: usize, tante: bool| json!({ "question": "Che colore?", "header": "Colore", "multiSelect": tante, "options": (0..n).map(|i| json!({ "label": format!("c{i}"), "description": "" })).collect::<Vec<_>>() });
         let g = |d: Value| ascoltata(Richiesta::dal_gancio(&json!({ "tool_name": "AskUserQuestion", "tool_input": { "questions": d } })).unwrap());
         let r = g(json!([q(3, false)]));
-        assert_eq!((r.scheda(182.0).modo, r.scelte.len()), (Modo::Scegli, 3));
+        assert_eq!((scheda(&r).modo, r.scelte.len()), (Modo::Scegli, 3));
         for d in [json!([q(3, true)]), json!([q(5, false)]), json!([q(0, false)]), json!([q(2, false), q(2, false)])] {
             let r = g(d);
-            assert!(r.scheda(182.0).modo == Modo::Leggi && r.scelte.is_empty());
+            assert!(scheda(&r).modo == Modo::Leggi && r.scelte.is_empty());
         }
+        // Una risposta che non si leggerebbe per intero si sceglie nella chat
+        let lunga = g(json!([{ "question": "Quale?", "options": [{ "label": "una risposta molto lunga ".repeat(5) }] }]));
+        assert_eq!(scheda(&lunga).modo, Modo::Leggi);
         assert!(Richiesta::da_t3("", "", &json!([q(2, false)]).to_string()).unwrap().che == Che::Domanda);
         assert!(Richiesta::da_t3("command", " ", "").is_none());
     }

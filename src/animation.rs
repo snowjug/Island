@@ -837,7 +837,7 @@ impl MotionState {
         let spazio = SPAZIO_ATTESE - RIGA_ATTESA * if self.attese.len() > 1 { 2.0 } else { 1.0 };
         let mut y = 0.0;
         for (i, a) in self.attese.iter_mut().enumerate() {
-            let nuova = richiesta.as_ref().filter(|_| i == 0).map(|r| (r.clone(), r.scheda(spazio)));
+            let nuova = richiesta.as_ref().filter(|_| i == 0).map(|r| (r.clone(), r.scheda(spazio, crate::caratteri::quanto_largo)));
             if a.scheda != nuova {
                 // È cambiato quello che si legge: i pulsanti ripartono da spenti, un clic già in volo non conta
                 (a.scheda, a.pronta) = (nuova, 0.0);
@@ -861,13 +861,11 @@ impl MotionState {
 
     /// Quanto sono larghe e alte le righe tutte insieme.
     fn misura_attese(&self) -> (f32, f32) {
-        use crate::richiesta::Che;
         let n = self.attese_in_vista();
         let lunga = self.attese.iter().take(n).map(|a| {
             let (t, c) = (crate::t3::in_riga(&a.lavoro).chars().count(), a.lavoro.chi.chars().count());
             let Some((r, s)) = &a.scheda else { return (150.0 + (t + c) as f32 * 7.4).min(440.0) };
-            let testo = s.colonne() as f32 * if r.che == Che::Domanda { 7.4 } else { 6.4 } + 58.0;
-            (90.0 + (t + c + r.cosa().chars().count()) as f32 * 7.4).max(testo).clamp(340.0, 520.0)
+            (90.0 + (t + c + r.cosa().chars().count()) as f32 * 7.4).max(s.larga).clamp(340.0, crate::richiesta::LARGA)
         }).fold(0.0, f32::max);
         let alte: f32 = self.attese.iter().take(n).map(Attesa::alta).sum();
         (lunga.max(236.0), alte + if n < self.attese.len() { RIGA_ATTESA } else { 0.0 })

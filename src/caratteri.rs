@@ -140,7 +140,7 @@ impl Caratteri {
             });
             let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             let _ = f.SetWordWrapping(if a_capo { DWRITE_WORD_WRAPPING_WRAP } else { DWRITE_WORD_WRAPPING_NO_WRAP });
-            if peso > 0 {
+            if peso > 0 || peso == FISSO {
                 if let Ok(e) = self.dw.CreateEllipsisTrimmingSign(&f) {
                     let t = DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, delimiter: 0, delimiterCount: 0 };
                     let _ = f.SetTrimming(&t, &e);
@@ -175,6 +175,14 @@ impl Caratteri {
             Some(m.widthIncludingTrailingWhitespace)
         }).unwrap_or(0.0)
     }
+}
+
+/// Per chi deve sapere quanto è largo un testo senza avere in mano il disegno.
+/// Se non si riesce a misurare è larghissimo: meglio la chat che un sì al buio.
+pub fn quanto_largo(s: &str, corpo: f32, peso: i32) -> f32 {
+    thread_local!(static MISURA: Option<Caratteri> = Caratteri::new().ok());
+    let w = MISURA.with(|c| c.as_ref().map_or(0.0, |c| c.larghezza(s, corpo, peso)));
+    if w > 0.0 || s.is_empty() { w } else { f32::MAX }
 }
 
 #[cfg(test)]

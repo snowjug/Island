@@ -764,7 +764,7 @@ fn novita(sfondo: &[u8], out: &str, mut d: AppData, mut r: Renderer) {
         ("bolle", false, ActiveTab::ControlCenter, None), ("bolle_su", false, ActiveTab::ControlCenter, Some(HitId::Bolla1)), ("bolle_musica", false, ActiveTab::ControlCenter, None), ("bolle_tante", false, ActiveTab::ControlCenter, None), ("bolle_notch", false, ActiveTab::ControlCenter, None), ("bolle_elenco", true, ActiveTab::ControlCenter, None),
         ("t3_terminale", false, ActiveTab::ControlCenter, None), ("t3_terminale_sbircia", false, ActiveTab::ControlCenter, Some(HitId::Bolla)),
         ("ev_finito", false, ActiveTab::ControlCenter, None), ("ev_errore", false, ActiveTab::ControlCenter, None), ("ev_aspetta", false, ActiveTab::ControlCenter, None), ("ev_aspetta_voci", false, ActiveTab::ControlCenter, None), ("ev_aspetta_musica", false, ActiveTab::ControlCenter, None), ("ev_aspetta_due", false, ActiveTab::ControlCenter, Some(HitId::Attesa1)), ("ev_aspetta_tanti", false, ActiveTab::ControlCenter, None), ("ev_aspettano", false, ActiveTab::ControlCenter, None), ("ev_aspettano_sbircia", false, ActiveTab::ControlCenter, Some(HitId::Bolla)), ("ev_aspetta_via", false, ActiveTab::ControlCenter, None), ("ev_aspetta_notch", false, ActiveTab::ControlCenter, None),
-        ("ch_comando", false, ActiveTab::ControlCenter, Some(HitId::RispSi)), ("ch_lungo", false, ActiveTab::ControlCenter, Some(HitId::RispVai)), ("ch_file", false, ActiveTab::ControlCenter, Some(HitId::RispNo)), ("ch_domanda", false, ActiveTab::ControlCenter, Some(HitId::Scelta1)), ("ch_guarda", false, ActiveTab::ControlCenter, None), ("ch_tanti", false, ActiveTab::ControlCenter, None),
+        ("ch_comando", false, ActiveTab::ControlCenter, Some(HitId::RispSi)), ("ch_lungo", false, ActiveTab::ControlCenter, Some(HitId::RispVai)), ("ch_file", false, ActiveTab::ControlCenter, Some(HitId::RispNo)), ("ch_largo", false, ActiveTab::ControlCenter, Some(HitId::RispVai)), ("ch_domanda", false, ActiveTab::ControlCenter, Some(HitId::Scelta1)), ("ch_guarda", false, ActiveTab::ControlCenter, None), ("ch_tanti", false, ActiveTab::ControlCenter, None),
         ("ev_partita", false, ActiveTab::ControlCenter, None), ("ev_allarme", false, ActiveTab::ControlCenter, None), ("ev_schermata", false, ActiveTab::ControlCenter, None), ("ev_testo", false, ActiveTab::ControlCenter, None), ("ev_testo_no", false, ActiveTab::ControlCenter, None), ("centro_testo", true, ActiveTab::ControlCenter, Some(HitId::ActTesto)),
         ("da_leggere", true, ActiveTab::Agenti, None), ("da_leggere_su", true, ActiveTab::Casa, Some(HitId::NotifBellToggle)),
     ];
@@ -901,7 +901,10 @@ fn novita(sfondo: &[u8], out: &str, mut d: AppData, mut r: Renderer) {
                 d.t3 = vec![lavoro("Landing page", 260, true)];
                 let mut r = match nome {
                     "ch_lungo" => Richiesta::nuova(Che::Comando, &"cargo test --locked && cargo build --release && powershell -File pack.ps1 -Version 1.0.0 ".repeat(9)),
-                    "ch_file" => Richiesta::nuova(Che::File, "C:\\Users\\Alex\\projects\\website\\src\\pages\\checkout.tsx\nremoves 4 lines, adds 11"),
+                    "ch_file" => Richiesta::dal_gancio(&serde_json::json!({ "tool_name": "Edit", "tool_input": { "file_path": "C:\\Users\\Alex\\projects\\website\\src\\pages\\checkout.tsx",
+                        "old_string": "const total = price;", "new_string": "const total = price + shipping;\nif (total < 0) return null;" } })).unwrap(),
+                    // Poche colonne ma troppo larghe: si legge nella chat
+                    "ch_largo" => Richiesta::nuova(Che::Comando, &format!("echo \"{}\" && rm -rf .", "✅".repeat(45))),
                     "ch_domanda" => Richiesta { scelte: ["Keep the current layout", "Two columns", "Start over"].map(String::from).to_vec(), ..Richiesta::nuova(Che::Domanda, "Which layout should the pricing page use?") },
                     _ => Richiesta::nuova(Che::Comando, "git push origin main"),
                 };

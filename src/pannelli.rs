@@ -5,8 +5,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1GeometrySink;
 use crate::animation::{minuti, Bolla, Come, HitId, MotionState, Rullo, Satellite, TransientHudKind, DURATE, POSTI, PRONTA, RIGA_ATTESA, RITAGLI};
 use crate::appunti::Cosa;
 use crate::caratteri::Lato::{self, *};
-use crate::caratteri::FISSO;
-use crate::richiesta::{Che, Modo, Richiesta, Scheda, BORDO, PASSO_SCELTA, PULSANTE, RIGA};
+use crate::richiesta::{Che, Modo, Richiesta, Scheda, BORDO, COMANDO, DOMANDA, PASSO_SCELTA, PULSANTE, RIGA, SCELTA};
 use crate::eventi::Tipo;
 use crate::lingua::{decimale, gradi, tf, tr};
 use crate::processi::Fase;
@@ -630,7 +629,7 @@ impl Renderer {
         for (i, t) in s.righe.iter().enumerate() {
             let ry = y + BORDO + i as f32 * RIGA;
             self.alfa = base * dentro(ry + RIGA);
-            let (corpo, peso, c) = if domanda { (13.0, M, bianco(T1)) } else { (11.5, FISSO, bianco(if q.che == Che::File && i > 0 && i + 1 == s.righe.len() { 0.66 } else { 0.94 })) };
+            let ((corpo, peso), c) = if domanda { (DOMANDA, bianco(T1)) } else { (COMANDO, bianco(0.94)) };
             self.testo(t, D2D_RECT_F { left: x0 + if domanda { 4.0 } else { 11.0 }, top: ry, right: x1, bottom: ry + RIGA }, corpo, peso, Sx, c);
         }
         if s.modo == Modo::Guarda {
@@ -652,7 +651,7 @@ impl Renderer {
                     None => se.tessera(b, raggio, h),
                 }
                 let c = if tinta.is_some() { inchiostro(0.95) } else { bianco(T1) };
-                se.testo(t, D2D_RECT_F { left: b.left + 12.0, right: b.right - 12.0, ..b }, 12.5, S, Centro, c);
+                se.testo(t, D2D_RECT_F { left: b.left + 12.0, right: b.right - 12.0, ..b }, SCELTA.0, SCELTA.1, Centro, c);
             });
         };
         let mut yb = y + testo;
