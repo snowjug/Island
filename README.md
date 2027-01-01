@@ -575,7 +575,7 @@ The same credits are in the app, under *Settings → About → Credits and licen
 
 **See who needs you. Answer. Get back to work.**
 
-<sub>LiquidNotch · MIT · Originally created by Heska99</sub>
+<sub>Island · MIT · Originally Awesome </sub>
 
 <br>
 
