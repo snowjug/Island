@@ -13,8 +13,9 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 
 <br>
 
-<a href="#build"><img alt="Build from source" src="https://img.shields.io/badge/BUILD-FROM_SOURCE-9EC0FF?style=for-the-badge&labelColor=0B1020"></a>
+<a href="https://github.com/snowjug/Island/releases/latest/download/LiquidNotch.zip"><img alt="Download for Windows 11" src="https://img.shields.io/badge/DOWNLOAD-FOR_WINDOWS_11-9EC0FF?style=for-the-badge&labelColor=0B1020"></a>
 <a href="#watch"><img alt="Watch the 47 second demo" src="https://img.shields.io/badge/WATCH-THE_47_SECOND_DEMO-FF847A?style=for-the-badge&labelColor=0B1020&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik04IDV2MTRsMTEtN3oiLz48L3N2Zz4%3D"></a>
+<a href="https://github.com/snowjug/Island/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/snowjug/Island?style=for-the-badge&label=RELEASE&color=8CE0BA&labelColor=0B1020"></a>
 <a href="https://github.com/snowjug/Island/actions/workflows/windows.yml"><img alt="Windows CI status" src="https://img.shields.io/github/actions/workflow/status/snowjug/Island/windows.yml?branch=main&style=for-the-badge&label=WINDOWS_CI&labelColor=0B1020"></a>
 <img alt="License: MIT" src="https://img.shields.io/badge/LICENSE-MIT-C6B2FF?style=for-the-badge&labelColor=0B1020">
 <img alt="No telemetry" src="https://img.shields.io/badge/TELEMETRY-NONE-FFC880?style=for-the-badge&labelColor=0B1020">
@@ -330,7 +331,7 @@ flowchart TD
 
 | | Principle | In practice |
 |:---:|---|---|
-| ✅ | **Say yes only to what you can read** | Requests over 2,000 characters, with hidden characters, plans, multi-select or multiple questions send you to the chat |
+| ✅ | **Say yes only to what you can read** | File changes show the removed and added lines. Anything too long or too wide for the card, right-to-left or hidden characters, plans, multi-select or multiple questions send you to the chat |
 | ✋ | **Never decides on its own** | The only answers are the buttons you press. Answer elsewhere and the hook says nothing |
 | 👀 | **Read only where it can be** | T3 Code's database, agents' usage files and session logs are only read |
 | 🔌 | **Opt-in, reversible hooks** | Off by default, with a backup, removed when switched off |
@@ -346,7 +347,7 @@ flowchart TD
 
 | ① Ask | ② Note | ③ Light up | ④ You press | ⑤ Continue |
 |:---:|:---:|:---:|:---:|:---:|
-| Claude Code fires its `PermissionRequest` hook | LiquidNotch writes down what it asks | The bubble turns amber and the notch shows the request | **Allow**, **Deny** or an answer | The hook prints your decision and Claude carries on |
+| Claude Code fires its `PermissionRequest` hook | LiquidNotch writes down what it asks | The bubble turns amber and the notch shows the command or the changed lines | **Allow**, **Deny** or an answer | The hook prints your decision and Claude carries on |
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false, "actorMargin": 40, "messageFontSize": 13, "noteFontSize": 13}}}%%
@@ -414,11 +415,11 @@ Over a full-screen game, `Ctrl+Alt+N` works out of the box (*Settings → Games*
 
 ## 🚀 Install
 
-1. There is no published release yet, so [build it from source](#build): `.\condividi.ps1` puts `LiquidNotch.zip` on your Desktop.
-2. Extract it somewhere permanent and open `LiquidNotch.exe`. A short welcome page helps you set it up.
+1. Download [**LiquidNotch.zip**](https://github.com/snowjug/Island/releases/latest/download/LiquidNotch.zip) and extract it somewhere permanent.
+2. Open `LiquidNotch.exe`. A short welcome page helps you set it up.
 
 > [!TIP]
-> Builds aren't code-signed yet, so Windows may warn about a downloaded copy (*"Windows protected your PC"*). Choose **More info**, then **Run anyway**.
+> The build isn't code-signed yet, so Windows may say *"Windows protected your PC"*. Choose **More info**, then **Run anyway**, or [build it yourself](#build).
 
 **Requirements:** 64-bit Windows 11, the only version it has been tested on. No installer, runtime or admin rights.
 
