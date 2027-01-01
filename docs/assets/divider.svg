@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="28" viewBox="0 0 880 28" fill="none" aria-hidden="true">
+  <style>
+    .l { transform: translateX(384px); }
+    .r { transform: translateX(496px); }
+    @media (prefers-reduced-motion: no-preference) {
+      .l { animation: left 6s ease-in-out infinite; }
+      .r { animation: right 6s ease-in-out infinite; }
+    }
+    @keyframes left { 0%, 100% { transform: translateX(340px); } 50% { transform: translateX(420px); } }
+    @keyframes right { 0%, 100% { transform: translateX(540px); } 50% { transform: translateX(460px); } }
+  </style>
+  <defs>
+    <filter id="goo" filterUnits="userSpaceOnUse" x="0" y="0" width="880" height="28" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3.2"/>
+      <feColorMatrix mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/>
+    </filter>
+    <linearGradient id="hair-l" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9EC0FF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#9EC0FF" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="hair-r" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#C6B2FF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#C6B2FF" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="liquid" gradientUnits="userSpaceOnUse" x1="330" y1="0" x2="550" y2="0">
+      <stop offset="0" stop-color="#9EC0FF"/>
+      <stop offset="1" stop-color="#C6B2FF"/>
+    </linearGradient>
+  </defs>
+
+  <rect x=".5" y=".5" width="879" height="27" rx="13.5" fill="#080B16" stroke="#9EC0FF" stroke-opacity=".14"/>
+  <rect x="22" y="13.5" width="290" height="1" fill="url(#hair-l)"/>
+  <rect x="568" y="13.5" width="290" height="1" fill="url(#hair-r)"/>
+
+  <g filter="url(#goo)" fill="url(#liquid)">
+    <rect x="404" y="8" width="72" height="12" rx="6"/>
+    <g class="l"><circle cy="14" r="6" fill="#9EC0FF"/></g>
+    <g class="r"><circle cy="14" r="6" fill="#C6B2FF"/></g>
+  </g>
+  <rect x="414" y="10" width="52" height="1.4" rx=".7" fill="#FFFFFF" fill-opacity=".65"/>
+</svg>

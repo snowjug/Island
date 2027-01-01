@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="500" viewBox="0 0 1280 500" role="img" aria-labelledby="t d">
+  <title id="t">LiquidNotch: your AI agents, your music and your PC in one piece of liquid glass</title>
+  <desc id="d">A glass notch at the top of the screen with a bubble for each AI agent. Claude Code asks to run a command, Allow is pressed on the notch, and the agent goes back to work.</desc>
+
+  <style>
+    text { font-family: Inter, 'Segoe UI', 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'Cascadia Code', Consolas, 'SFMono-Regular', Menlo, monospace; }
+    .working, .done, .cursor { opacity: 0; }
+    .spin, .btn, .glow, .bob, .eq rect { transform-box: fill-box; transform-origin: center; }
+    @media (prefers-reduced-motion: no-preference) {
+      .spin { animation: spin 1.4s linear infinite; }
+      .ask { animation: ask 9s linear infinite; }
+      .working { animation: working 9s linear infinite; }
+      .done { animation: done 9s linear infinite; }
+      .cursor { animation: cursor 9s ease-in-out infinite; }
+      .btn { animation: press 9s ease-in-out infinite; }
+      .glow { animation: pulse 1.8s ease-in-out infinite; }
+      .bob { animation: bob 5s ease-in-out infinite; }
+      .bob.late { animation-delay: -2.5s; }
+      .eq rect { animation: eq 1s ease-in-out infinite; }
+      .travel { animation: travel 14s linear infinite; }
+      .shimmer { animation: shimmer 1.6s linear infinite; }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes ask { 0%, 43% { opacity: 1; } 45%, 97% { opacity: 0; } 99%, 100% { opacity: 1; } }
+    @keyframes working { 0%, 44% { opacity: 0; } 46%, 70% { opacity: 1; } 72%, 100% { opacity: 0; } }
+    @keyframes done { 0%, 71% { opacity: 0; } 73%, 96% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes cursor {
+      0%, 16% { transform: translate(0, 0); opacity: 0; }
+      20% { opacity: 1; }
+      36%, 45% { transform: translate(-240px, -62px); opacity: 1; }
+      56%, 100% { transform: translate(-180px, -20px); opacity: 0; }
+    }
+    @keyframes press { 0%, 38% { transform: scale(1); } 41% { transform: scale(.93); } 44%, 100% { transform: scale(1); } }
+    @keyframes pulse { 0%, 100% { opacity: .35; transform: scale(.92); } 50% { opacity: .95; transform: scale(1.14); } }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+    @keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+    @keyframes travel { from { transform: translateX(0); } to { transform: translateX(960px); } }
+    @keyframes shimmer { from { transform: translateX(0); } to { transform: translateX(310px); } }
+  </style>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05070F"/>
+      <stop offset="0.6" stop-color="#0C1124"/>
+      <stop offset="1" stop-color="#181533"/>
+    </linearGradient>
+    <radialGradient id="glowIce">
+      <stop offset="0" stop-color="#9EC0FF" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#9EC0FF" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#9EC0FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet">
+      <stop offset="0" stop-color="#C6B2FF" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#C6B2FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPeach">
+      <stop offset="0" stop-color="#FF847A" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FF847A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="amberHalo">
+      <stop offset="0" stop-color="#FFC880" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#FFC880" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.13"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#9EC0FF" stop-opacity="0.11"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="0.65" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#C6B2FF" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#C3D2F5"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9EC0FF" stop-opacity="0"/>
+      <stop offset="0.25" stop-color="#9EC0FF"/>
+      <stop offset="0.5" stop-color="#8CE0BA"/>
+      <stop offset="0.75" stop-color="#C6B2FF"/>
+      <stop offset="1" stop-color="#C6B2FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="art" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C6B2FF"/>
+      <stop offset="1" stop-color="#FF847A"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9EC0FF" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#9EC0FF"/>
+      <stop offset="1" stop-color="#9EC0FF" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#FFFFFF" fill-opacity="0.05"/>
+    </pattern>
+    <clipPath id="card"><rect width="1280" height="500" rx="26"/></clipPath>
+    <clipPath id="track"><rect x="766" y="256" width="412" height="8" rx="4"/></clipPath>
+    <path id="spark" d="M0 -10C1.6 -2.8 2.8 -1.6 10 0C2.8 1.6 1.6 2.8 0 10C-1.6 2.8 -2.8 1.6 -10 0C-2.8 -1.6 -1.6 -2.8 0 -10Z"/>
+    <path id="notch" d="M407 0C418 0 425 7 425 18V30C425 46 438 58 454 58H826C842 58 855 46 855 30V18C855 7 862 0 873 0Z"/>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <!-- backdrop -->
+    <rect width="1280" height="500" fill="url(#bg)"/>
+    <rect width="1280" height="500" fill="url(#dots)"/>
+    <ellipse cx="640" cy="0" rx="430" ry="190" fill="url(#glowIce)"/>
+    <ellipse cx="1000" cy="220" rx="380" ry="250" fill="url(#glowViolet)"/>
+    <ellipse cx="60" cy="500" rx="360" ry="180" fill="url(#glowPeach)"/>
+
+    <!-- the notch -->
+    <use href="#notch" fill="#0B1020" fill-opacity="0.72"/>
+    <use href="#notch" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.5"/>
+    <use class="ask" href="#notch" fill="none" stroke="#FFC880" stroke-width="2"/>
+    <g fill="#F1F5F9" font-size="17">
+      <text x="452" y="36" font-size="20" font-weight="700" textLength="50" lengthAdjust="spacingAndGlyphs">21:47</text>
+      <g transform="translate(533 30)" stroke="#FFE29C" stroke-width="2" stroke-linecap="round">
+        <circle r="5" fill="#FFE29C" stroke="none"/>
+        <path d="M0 -10V-8.5M0 10V8.5M-10 0H-8.5M10 0H8.5M-7 -7L-6 -6M7 7L6 6M-7 7L-6 6M7 -7L6 -6"/>
+      </g>
+      <text x="549" y="36" font-weight="600">24°</text>
+      <text x="600" y="36" font-size="13" font-weight="600" fill="#94A3B8">GPU</text>
+      <text x="632" y="36" font-weight="600" fill="#F0DAB0">58°</text>
+      <text x="674" y="36" font-size="13" font-weight="600" fill="#94A3B8">CPU</text>
+      <text x="706" y="36" font-weight="600" fill="#F4B680">61°</text>
+      <g class="eq" fill="#9EC0FF">
+        <rect x="750" y="20" width="4" height="20" rx="2"/>
+        <rect x="757" y="20" width="4" height="20" rx="2" style="animation-delay:-.7s"/>
+        <rect x="764" y="20" width="4" height="20" rx="2" style="animation-delay:-.3s"/>
+        <rect x="771" y="20" width="4" height="20" rx="2" style="animation-delay:-.9s"/>
+        <rect x="778" y="20" width="4" height="20" rx="2" style="animation-delay:-.5s"/>
+      </g>
+      <rect x="800" y="16" width="28" height="28" rx="8" fill="url(#art)"/>
+    </g>
+
+    <!-- bubbles: one working, one finished -->
+    <g class="bob">
+      <circle cx="322" cy="30" r="21" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.2"/>
+      <circle class="spin" cx="322" cy="30" r="21" fill="none" stroke="#9EC0FF" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="80 52"/>
+      <use href="#spark" x="322" y="30" fill="#F1F5F9"/>
+    </g>
+    <g class="bob late">
+      <circle cx="378" cy="30" r="21" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.2"/>
+      <use href="#spark" x="378" y="30" fill="#F1F5F9"/>
+      <circle cx="393" cy="16" r="6.5" fill="#8CE0BA" stroke="#0B1020" stroke-width="2"/>
+    </g>
+
+    <!-- the bubble of the agent in the story -->
+    <g class="ask">
+      <circle class="glow" cx="903" cy="30" r="34" fill="url(#amberHalo)"/>
+      <circle cx="903" cy="30" r="21" fill="#FFC880"/>
+      <text x="903" y="38" font-size="22" font-weight="800" fill="#18162A" text-anchor="middle">?</text>
+    </g>
+    <g class="working">
+      <circle cx="903" cy="30" r="21" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.2"/>
+      <circle class="spin" cx="903" cy="30" r="21" fill="none" stroke="#9EC0FF" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="80 52"/>
+      <use href="#spark" x="903" y="30" fill="#F1F5F9"/>
+    </g>
+    <g class="done">
+      <circle cx="903" cy="30" r="21" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.2"/>
+      <use href="#spark" x="903" y="30" fill="#F1F5F9"/>
+      <circle cx="918" cy="16" r="6.5" fill="#8CE0BA" stroke="#0B1020" stroke-width="2"/>
+    </g>
+
+    <!-- title block; textLength keeps lines in place whatever font is used -->
+    <text x="82" y="136" font-size="16" font-weight="700" fill="#9EC0FF" textLength="436" lengthAdjust="spacing">A LIQUID GLASS NOTCH FOR WINDOWS 11</text>
+    <text x="74" y="234" font-size="106" font-weight="800" fill="url(#word)" textLength="600" lengthAdjust="spacingAndGlyphs">LiquidNotch</text>
+    <text x="82" y="284" font-size="28" font-weight="600" fill="#F1F5F9" textLength="548" lengthAdjust="spacing">Your AI agents, your music and your PC,</text>
+    <text x="82" y="320" font-size="28" fill="#94A3B8" textLength="366" lengthAdjust="spacing">in one piece of liquid glass.</text>
+    <rect x="80" y="344" width="480" height="38" rx="19" fill="#141C33" stroke="#2B3754" stroke-width="1.2"/>
+    <text x="104" y="369" font-size="16" font-weight="600" fill="#E2E8F0" textLength="432" lengthAdjust="spacing">Free and open source  ·  One file  ·  No telemetry</text>
+
+    <!-- the card that drops from the notch -->
+    <rect x="744" y="92" width="456" height="246" rx="30" fill="#0B1020" fill-opacity="0.6"/>
+    <rect x="744" y="92" width="456" height="246" rx="30" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.5"/>
+    <rect class="ask" x="744" y="92" width="456" height="246" rx="30" fill="none" stroke="#FFC880" stroke-opacity="0.75" stroke-width="2"/>
+
+    <rect x="766" y="156" width="412" height="62" rx="16" fill="#04060C" fill-opacity="0.6"/>
+
+    <g class="ask">
+      <circle cx="782" cy="128" r="14" fill="#FFC880"/>
+      <text x="782" y="134" font-size="17" font-weight="800" fill="#18162A" text-anchor="middle">?</text>
+      <text x="808" y="135" font-size="19" font-weight="700" fill="#F1F5F9" textLength="208" lengthAdjust="spacing">Claude Code needs you</text>
+      <text x="1176" y="134" font-size="14" fill="#94A3B8" text-anchor="end">T3 Code · 1 min</text>
+      <text class="mono" x="786" y="193" font-size="17" fill="#E2E8F0"><tspan fill="#8CE0BA">$</tspan> cargo build --release</text>
+      <g class="btn">
+        <rect x="766" y="238" width="200" height="50" rx="25" fill="#8CE0BA"/>
+        <text x="866" y="270" font-size="18" font-weight="700" fill="#18162A" text-anchor="middle">Allow</text>
+      </g>
+      <rect x="978" y="238" width="200" height="50" rx="25" fill="#FFFFFF" fill-opacity="0.1" stroke="#FFFFFF" stroke-opacity="0.14"/>
+      <text x="1078" y="270" font-size="18" font-weight="600" fill="#F1F5F9" text-anchor="middle">Deny</text>
+      <text x="972" y="317" font-size="14" fill="#94A3B8" text-anchor="middle" textLength="292" lengthAdjust="spacing">Read it all, then answer from the notch</text>
+    </g>
+
+    <g class="working">
+      <circle class="spin" cx="782" cy="128" r="12" fill="none" stroke="#9EC0FF" stroke-width="3" stroke-linecap="round" stroke-dasharray="50 26"/>
+      <text x="808" y="135" font-size="19" font-weight="700" fill="#F1F5F9" textLength="212" lengthAdjust="spacing">Claude Code is working</text>
+      <text x="1176" y="134" font-size="14" fill="#94A3B8" text-anchor="end">T3 Code</text>
+      <text class="mono" x="786" y="193" font-size="17" fill="#E2E8F0"><tspan fill="#8CE0BA">$</tspan> cargo build --release</text>
+      <rect x="1082" y="173" width="80" height="28" rx="14" fill="#8CE0BA" fill-opacity="0.18" stroke="#8CE0BA" stroke-opacity="0.5"/>
+      <text x="1122" y="192" font-size="13" font-weight="700" fill="#8CE0BA" text-anchor="middle">Allowed</text>
+      <g clip-path="url(#track)">
+        <rect x="766" y="256" width="412" height="8" fill="#FFFFFF" fill-opacity="0.09"/>
+        <rect class="shimmer" x="766" y="256" width="102" height="8" fill="url(#shine)"/>
+      </g>
+      <text x="972" y="317" font-size="14" fill="#94A3B8" text-anchor="middle" textLength="236" lengthAdjust="spacing">No window switching needed</text>
+    </g>
+
+    <g class="done">
+      <circle cx="782" cy="128" r="14" fill="#8CE0BA"/>
+      <path d="M776 128.5l4 4 8-8.5" fill="none" stroke="#18162A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="808" y="135" font-size="19" font-weight="700" fill="#F1F5F9" textLength="180" lengthAdjust="spacing">Claude Code is done</text>
+      <text x="1176" y="134" font-size="14" fill="#94A3B8" text-anchor="end">T3 Code</text>
+      <text class="mono" x="786" y="193" font-size="17" fill="#E2E8F0"><tspan fill="#8CE0BA">$</tspan> cargo build --release</text>
+      <circle cx="972" cy="262" r="26" fill="#8CE0BA" fill-opacity="0.16" stroke="#8CE0BA" stroke-width="2"/>
+      <path d="M960 262.5l8 8 16-17" fill="none" stroke="#8CE0BA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="972" y="317" font-size="14" fill="#94A3B8" text-anchor="middle" textLength="306" lengthAdjust="spacing">The green dot stays until you open the chat</text>
+    </g>
+
+    <g transform="translate(1116 332)">
+      <path class="cursor" d="M0 0V23L6 17.5L10 26.5L14.5 24.5L10.5 16H18Z" fill="#FFFFFF" stroke="#0B1020" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+
+    <!-- what lives in the notch -->
+    <path d="M160 424H1120" stroke="#2B3754" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round" fill="none"/>
+    <g class="travel">
+      <circle cx="160" cy="424" r="11" fill="#9EC0FF" fill-opacity="0.22"/>
+      <circle cx="160" cy="424" r="4.5" fill="#EAF1FF"/>
+    </g>
+
+    <g fill="#0F1528" stroke-width="2">
+      <circle cx="160" cy="424" r="25" stroke="#FFC880"/>
+      <circle cx="320" cy="424" r="25" stroke="#C6B2FF"/>
+      <circle cx="480" cy="424" r="25" stroke="#9EC0FF"/>
+      <circle cx="640" cy="424" r="25" stroke="#8CE0BA"/>
+      <circle cx="800" cy="424" r="25" stroke="#FF847A"/>
+      <circle cx="960" cy="424" r="25" stroke="#9EC0FF"/>
+      <circle cx="1120" cy="424" r="25" stroke="#FFE29C"/>
+    </g>
+    <g fill="none" stroke="#F1F5F9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#spark" x="160" y="424"/>
+      <g transform="translate(320 424)"><path d="M-2 7V-7.5L9 -10V4.5"/><circle cx="-5.5" cy="7" r="3.5"/><circle cx="5.5" cy="4.5" r="3.5"/></g>
+      <g transform="translate(480 424)"><rect x="-7" y="-7" width="14" height="14" rx="2.5"/><path d="M-3 -11V-7M3 -11V-7M-3 7V11M3 7V11M-11 -3H-7M-11 3H-7M7 -3H11M7 3H11"/></g>
+      <g transform="translate(640 424)"><path d="M-10 -5.5H-7M-1 -5.5H10M-10 5.5H1M7 5.5H10"/><circle cx="-4" cy="-5.5" r="3"/><circle cx="4" cy="5.5" r="3"/></g>
+      <g transform="translate(800 424)"><path d="M-9 6C-7 4 -7 1 -7 -2C-7 -7 -4 -10 0 -10S7 -7 7 -2C7 1 7 4 9 6ZM-2.5 10C-1.2 11.4 1.2 11.4 2.5 10"/></g>
+      <g transform="translate(960 424)"><rect x="-8" y="-8" width="16" height="19" rx="3"/><rect x="-4" y="-11" width="8" height="5" rx="1.5"/><path d="M-3.5 1H3.5M-3.5 5.5H3.5"/></g>
+      <g transform="translate(1120 424)"><circle cy="1.5" r="9"/><path d="M0 1.5V-3.5M0 -7.5V-11M-3.5 -11H3.5"/></g>
+    </g>
+    <g font-size="17" font-weight="600" fill="#F1F5F9" text-anchor="middle">
+      <text x="160" y="477">Agents</text>
+      <text x="320" y="477">Media</text>
+      <text x="480" y="477">System</text>
+      <text x="640" y="477">Controls</text>
+      <text x="800" y="477">Notifications</text>
+      <text x="960" y="477">Clipboard</text>
+      <text x="1120" y="477">Timer</text>
+    </g>
+
+    <rect x="0" y="496" width="1280" height="4" fill="url(#edge)"/>
+  </g>
+</svg>

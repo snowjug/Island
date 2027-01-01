@@ -1,0 +1,27 @@
+LiquidNotch uses work by other people. Thank you.
+
+In the program
+- Inter typeface, by Rasmus Andersson. SIL Open Font License 1.1. https://github.com/rsms/inter
+- Phosphor Icons, by Helena Zhang and Tobias Fried. MIT. https://phosphoricons.com
+- Agent logos from Lobe Icons, by LobeHub. MIT. https://github.com/lobehub/lobe-icons
+  Names and logos belong to their owners.
+- The Rust libraries listed in Librerie-LICENZA.txt, each under its own licence.
+
+Data
+- Weather data by Open-Meteo.com, CC BY 4.0. https://open-meteo.com
+  The notch rounds the numbers and draws its own icons. City names come from GeoNames, CC BY 4.0. https://www.geonames.org
+- Song lyrics, only if you turn them on, from LRCLIB. https://lrclib.net
+
+Known techniques used to draw the glass
+- Polynomial smooth minimum, described by Inigo Quilez. https://iquilezles.org/articles/smin/index.htm
+- Interleaved gradient noise, by Jorge Jimenez.
+
+Looked at for ideas, with no code taken
+- Boring Notch, https://github.com/TheBoredTeam/boring.notch
+- Dynamic Island for Windows, https://github.com/Fuwni/dynamic-island-windows
+- Bencho by Lorenzo Cabra, https://bencho.dev
+- affectUI, https://affectui.com
+- transitions.dev by Jakub Antalik, https://transitions.dev
+- NumberFlow by Maxwell Barvian, https://number-flow.barvian.me
+
+The full licences follow, or are in the files next to this one.

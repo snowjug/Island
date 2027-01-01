@@ -1,0 +1,30 @@
+# Started by hand (Actions, Release, Run workflow), it makes a draft release of the version in Cargo.toml.
+# Nothing is public until the draft is published on the Releases page, which also makes the tag.
+name: Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  draft:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - shell: bash
+        run: |
+          TAG=v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          test -s "docs/releases/$TAG.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::There is a release $TAG already."; exit 1; fi
+      - run: cargo test --locked
+      - name: Build the zip
+        shell: powershell
+        run: |
+          .\condividi.ps1
+          Copy-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LiquidNotch.zip') .
+          (Get-FileHash LiquidNotch.zip).Hash
+      - shell: bash
+        run: gh release create "$TAG" LiquidNotch.zip --draft --target "$GITHUB_SHA" --title "LiquidNotch ${TAG#v}" --notes-file "docs/releases/$TAG.md"

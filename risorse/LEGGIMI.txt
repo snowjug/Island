@@ -1,0 +1,58 @@
+LIQUIDNOTCH
+
+INSTALL
+1. Extract the folder and put it somewhere permanent, for example Documents.
+2. Open LiquidNotch.exe. A short welcome page helps you set it up.
+3. If Windows says "Windows protected your PC", choose "More info" and then "Run anyway".
+   It happens because the program has no paid digital signature.
+
+UPDATE
+When a new version is out the notch tells you: open Settings, About, and press Update.
+By hand: right-click the notch and choose Quit, replace LiquidNotch.exe with the new one, open it.
+Your settings and shelf files stay where they are.
+
+GOOD TO KNOW
+- Tested on 64-bit Windows 11 only.
+- GPU temperature needs an NVIDIA card. CPU temperature needs MSI Afterburner running.
+- In games it hides and only drops down for alerts. It can't show over "exclusive" full screen:
+  use borderless mode.
+- It goes online only for the weather (open-meteo.com), to see if there is a new version
+  (github.com, you can turn it off) and, if you turn them on, song lyrics (lrclib.net).
+
+CREDITS
+Weather data by Open-Meteo.com (CC BY 4.0). Everything else is in the Licenses folder.
+
+REMOVE
+Turn off "Start with Windows" and any connected terminal agents in the settings, right-click the notch and choose Quit.
+Then delete the program folder and, if you want, %LOCALAPPDATA%\LiquidNotch. Take your files off
+the shelf first: copies of files dropped from a browser or a mail app live there.
+
+----------------------------------------------------------------------
+
+INSTALLARE
+1. Estrai la cartella dallo zip e mettila in un posto fisso, per esempio Documenti.
+2. Apri LiquidNotch.exe: una pagina di benvenuto ti aiuta a regolarlo.
+3. Se Windows dice "PC protetto da Windows", premi "Ulteriori informazioni" e poi
+   "Esegui comunque": succede perché il programma non ha una firma digitale a pagamento.
+
+AGGIORNARE
+Quando esce una versione nuova te lo dice il notch: apri Impostazioni, Informazioni, e premi Aggiorna.
+A mano: tasto destro sul notch, Esci, copia il nuovo LiquidNotch.exe al posto del vecchio e aprilo.
+Impostazioni e file del ripiano restano come prima.
+
+DA SAPERE
+- È stato provato solo su Windows 11 a 64 bit.
+- La temperatura della scheda video richiede una NVIDIA, quella del processore MSI Afterburner aperto.
+- Nei giochi si nasconde e scende solo per gli avvisi. Sopra lo schermo intero "esclusivo"
+  non si può vedere: usa la modalità senza bordi.
+- Va su internet solo per il meteo (open-meteo.com), per vedere se c'è una versione nuova
+  (github.com, si può spegnere) e, se li accendi, per i testi delle canzoni (lrclib.net).
+
+CREDITI
+Dati meteo di Open-Meteo.com (CC BY 4.0). Tutto il resto è nella cartella Licenses.
+
+TOGLIERLO
+Spegni "Avvio con Windows" e gli agenti nel terminale collegati nelle impostazioni,
+poi tasto destro sul notch ed Esci.
+Cancella la cartella del programma e, se vuoi, anche %LOCALAPPDATA%\LiquidNotch.
+Prima riprendi i file dal ripiano: le copie di quelli arrivati da browser o posta stanno lì.
