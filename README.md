@@ -59,7 +59,7 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 
 <div align="center">
 
-| 🤖 **8 agents** | ✋ **1 click** | 📦 **~3 MB** | 🔒 **0 accounts** | 🧪 **189 tests** |
+| 🤖 **8 agents** | ✋ **1 click** | 📦 **~3 MB** | 🔒 **0 accounts** | 🧪 **192 tests** |
 |:---:|:---:|:---:|:---:|:---:|
 | in the terminal,<br>plus every chat in T3 Code | to Allow or Deny<br>Claude Code | one exe,<br>no installer | no sign-in,<br>no telemetry | passing on Windows<br>in GitHub Actions |
 
@@ -500,7 +500,7 @@ No account, no telemetry ([privacy policy](PRIVACY.md)). Island goes online for 
 | **winsqlite3** (built into Windows) | Reading notifications and T3 Code's database |
 | **NVML · MSI Afterburner** | GPU and CPU temperatures |
 | **serde · ureq · ring · flate2** | Settings, HTTP, SHA-256 checks and unpacking updates |
-| **GitHub Actions** | Tests, release zip and draft releases |
+| **GitHub Actions** | Tests, release zip, draft releases and the Store package, installed and checked |
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -541,6 +541,7 @@ Names and comments in the source are in Italian. This is the translation.
 | | `scorciatoia.rs` *(shortcut)* · `tray.rs` | Global hotkeys and tray icon |
 | | `finestra.rs` *(window)* · `lingua.rs` *(language)* | Settings window and translations |
 | | `aggiorna.rs` *(update)* · `luogo.rs` *(place)* | Updates and weather city |
+| | `pacchetto.rs` *(package)* | Data folder and the Microsoft Store version |
 | **Extras** | `banco.rs` *(bench)* | Off-screen renderer behind the demo videos |
 
 Tests live next to the code, plus [`tests/agenti.rs`](tests/agenti.rs), which runs the executable through each shell an agent might use.
