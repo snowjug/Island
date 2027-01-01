@@ -13,6 +13,7 @@ import demo
 
 W, H, CW, CH = 1920, 1080, 1376, 600
 X0 = (W - CW) // 2
+EXE = ROOT / "target" / "veloce" / "island.exe"
 SHOTS = [
     ("ch_comando", "Answer your AI agent from the notch", "Read the command, then Allow or Deny"),
     ("ch_file", "See what changes before you say yes", "The removed and added lines, right there"),
@@ -29,9 +30,10 @@ def main():
     behind = np.asarray(wall.crop((X0, 0, X0 + CW, CH)).convert("RGBA"))[..., [2, 1, 0, 3]]
     with tempfile.TemporaryDirectory() as tmp:
         pathlib.Path(tmp, "behind.bgra").write_bytes(behind.tobytes())
-        subprocess.run([str(ROOT / "target" / "veloce" / "island.exe"), "--banco", os.path.join(tmp, "behind.bgra"), tmp],
-                       env={**os.environ, "NOVITA": "1", "SCALA": "2"}, check=True)
         for i, (name, title, text) in enumerate(SHOTS, 1):
+            # SOLO draws just that page: all of them would take far longer
+            subprocess.run([str(EXE), "--banco", os.path.join(tmp, "behind.bgra"), tmp],
+                           env={**os.environ, "NOVITA": "1", "SCALA": "2", "SOLO": name}, check=True)
             shot = wall.copy()
             shot.paste(Image.open(os.path.join(tmp, f"{name}.png")).convert("RGB"), (X0, 0))
             d = ImageDraw.Draw(shot)

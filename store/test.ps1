@@ -32,6 +32,27 @@ try {
     if (-not $app) { Get-Content "$state\crash.log" -ErrorAction SilentlyContinue; throw 'the app did not stay open' }
     Get-ChildItem $state | Select-Object Name, Length
     if (-not (Test-Path "$state\config.json")) { throw 'settings were not written in the package folder' }
+
+    # The notch hides itself from screen captures unless asked not to: start it again so that it can be seen
+    $app | Stop-Process -Force
+    $app | Wait-Process -Timeout 20
+    [IO.File]::WriteAllText("$state\config.json", '{"capturable": true}')
+    (New-Object -ComObject Shell.Application).MinimizeAll()
+    Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Island"
+    Start-Sleep 15
+    $app = Get-Process Island -ErrorAction SilentlyContinue
+    Add-Type -Namespace Island -Name Win -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out Rect r);
+public struct Rect { public int Left, Top, Right, Bottom; }
+'@
+    $notch = [Island.Win]::FindWindow('IslandNotchView', $null)
+    $q = New-Object Island.Win+Rect
+    [void][Island.Win]::GetWindowRect($notch, [ref]$q)
+    if (-not $app -or -not [Island.Win]::IsWindowVisible($notch) -or $q.Right - $q.Left -lt 200) { throw 'the notch is not on screen' }
+    "notch window at $($q.Left),$($q.Top), $($q.Right - $q.Left) x $($q.Bottom - $q.Top)"
+
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $shot = New-Object Drawing.Bitmap $b.Width, $b.Height
