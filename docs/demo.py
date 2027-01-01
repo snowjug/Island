@@ -10,11 +10,11 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXE = os.path.join(ROOT, "target", "veloce", "liquid-notch.exe")
+EXE = os.path.join(ROOT, "target", "veloce", "island.exe")
 FPS, W, H, CW, CH = 60, 1600, 900, 1376, 600
 X0 = (W - CW) // 2
 CAPTIONS = [
-    (0.3, 2.9, "LiquidNotch", "A liquid glass notch for Windows 11"),
+    (0.3, 2.9, "Island", "A liquid glass notch for Windows 11"),
     (3.4, 6.7, "A bubble for each agent", "Claude, Codex, Gemini: point at one to see what it's doing"),
     (7.3, 10.9, "A green dot when it's done", "It stays until you open that chat"),
     (11.6, 15.5, "It needs your OK?", "Read it and answer right there"),
@@ -26,7 +26,7 @@ CAPTIONS = [
     (33.3, 35.4, "System", "Temperatures, load and the busiest programs"),
     (36.4, 40.1, "Now playing", "With lyrics in time, if you want them"),
     (40.7, 43.2, "Notifications", "They drop down from the notch"),
-    (43.9, 46.4, "LiquidNotch", "Free and open source"),
+    (43.9, 46.4, "Island", "Free and open source"),
 ]
 
 

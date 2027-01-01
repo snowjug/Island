@@ -14,7 +14,7 @@ def main():
     crates = set()
     for line in tree.splitlines():
         crate, _, licence = line.replace(" (*)", "").partition("|")
-        if licence and "liquid-notch" not in crate and "proc-macro" not in crate:
+        if licence and "island v" not in crate and "proc-macro" not in crate:
             name, version = crate.split()[:2]
             crates.add((name, version[1:], licence.strip()))
     texts = {}
@@ -28,7 +28,7 @@ def main():
             raise SystemExit(f"{name} {version}: no licence file")
         text = "\n\n".join(open(os.path.join(folder, f), encoding="utf-8").read().replace("\r\n", "\n").strip() for f in files)
         texts.setdefault(re.sub(r"\s+", " ", text), (text, []))[1].append(f"{name} {version} ({licence})")
-    parts = ["Rust libraries compiled into LiquidNotch, with their licences.\n"
+    parts = ["Rust libraries compiled into Island, with their licences.\n"
              "The program also contains the Rust standard library (MIT OR Apache-2.0), copyright The Rust Project Contributors."]
     parts += [", ".join(who) + "\n\n" + text for text, who in sorted(texts.values(), key=lambda v: v[1][0])]
     with open(os.path.join(ROOT, "risorse", "Librerie-LICENZA.txt"), "w", encoding="utf-8", newline="\n") as f:

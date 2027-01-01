@@ -21,8 +21,26 @@ jobs:
         shell: powershell
         run: |
           .\condividi.ps1
-          Copy-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LiquidNotch.zip') .
+          Copy-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Island.zip') .
       - uses: actions/upload-artifact@v4
         with:
-          name: LiquidNotch
-          path: LiquidNotch.zip
+          name: Island
+          path: Island.zip
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Store package
+        shell: powershell
+        run: .\store.ps1
+      - name: Install it and check it works as a package
+        shell: powershell
+        run: .\store\test.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Island-msix
+          path: |
+            target/store/*.msix
+            target/store/running.png

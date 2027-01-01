@@ -601,7 +601,7 @@ mod tests {
     #[test]
     fn chi_aspetta_secondo_l_archivio() {
         let Some(sql) = Sqlite::load() else { return };
-        let d = std::env::temp_dir().join(format!("liquidnotch-t3-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("island-t3-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("statev2.sqlite").to_string_lossy().into_owned();
         let fa = |q: &str| assert!(sql.interroga(&f, 6, q).is_some(), "{q}");

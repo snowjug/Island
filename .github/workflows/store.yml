@@ -1,0 +1,39 @@
+# Builds the MSIX to upload to Partner Center (Actions, Store package, Run workflow) with your app's identity.
+name: Store package
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Package/Identity/Name (Partner Center, Product identity)
+        required: true
+      publisher:
+        description: Package/Identity/Publisher (starts with CN=)
+        required: true
+      publisher_name:
+        description: PublisherDisplayName
+        required: true
+      display_name:
+        description: The reserved app name
+        default: Island Notch
+        required: true
+permissions:
+  contents: read
+jobs:
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo test --locked
+      - name: Build the package
+        shell: powershell
+        env:
+          NAME: ${{ inputs.name }}
+          PUBLISHER: ${{ inputs.publisher }}
+          PUBLISHER_NAME: ${{ inputs.publisher_name }}
+          DISPLAY_NAME: ${{ inputs.display_name }}
+        run: .\store.ps1 -Name $env:NAME -Publisher $env:PUBLISHER -PublisherName $env:PUBLISHER_NAME -DisplayName $env:DISPLAY_NAME
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Island-msix
+          path: target/store/*.msix

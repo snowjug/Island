@@ -6,9 +6,9 @@ fn main() {
     println!("cargo:rustc-link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'");
     winresource::WindowsResource::new()
         .set_icon("risorse/icona.ico")
-        .set("ProductName", "LiquidNotch")
-        .set("FileDescription", "LiquidNotch")
-        .set("OriginalFilename", "LiquidNotch.exe")
+        .set("ProductName", "Island")
+        .set("FileDescription", "Island")
+        .set("OriginalFilename", "Island.exe")
         .compile()
         .expect("risorse dell'exe");
 }

@@ -1,6 +1,6 @@
 [package]
-name = "liquid-notch"
-version = "1.0.0"
+name = "island"
+version = "1.1.0"
 edition = "2021"
 description = "A liquid glass notch for Windows 11"
 license = "MIT"
@@ -15,6 +15,7 @@ ring = "0.17"
 ureq = { version = "2", features = ["json"] }
 windows = { version = "0.58", features = [
     "implement",
+    "ApplicationModel",
     "Foundation",
     "Foundation_Collections",
     "Foundation_Numerics",
@@ -22,6 +23,7 @@ windows = { version = "0.58", features = [
     "Graphics_Imaging",
     "Media_Control",
     "Media_Ocr",
+    "Storage",
     "Storage_Streams",
     "Win32_Devices_Display",
     "Win32_Devices_HumanInterfaceDevice",
@@ -46,6 +48,7 @@ windows = { version = "0.58", features = [
     "Win32_Security",
     "Win32_Storage_Compression",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",
     "Win32_System_IO",
     "Win32_System_Time",
@@ -100,5 +103,5 @@ incremental = true
 codegen-units = 32
 
 [features]
-# Banco di prova fuori schermo: `liquid-notch --banco sfondo.bgra cartella`
+# Banco di prova fuori schermo: `island --banco sfondo.bgra cartella`
 banco = []

@@ -256,9 +256,36 @@ struct RenderEndpoints {
 }
 
 struct CaptureEndpoints {
+    /// Il predefinito e quello delle chiamate: quando uno cambia si riprendono
+    ids: (String, String),
     name: String,
     volume: IAudioEndpointVolume,
     meter: Option<IAudioMeterInformation>,
+    /// Il microfono delle chiamate, quando non è lo stesso
+    chiamate: Option<IAudioEndpointVolume>,
+}
+
+impl CaptureEndpoints {
+    /// Muto solo se lo sono tutti: altrimenti qualcuno può ancora sentire.
+    fn muto(&self) -> windows::core::Result<bool> {
+        unsafe {
+            let mut muto = self.volume.GetMute()?.as_bool();
+            if let Some(c) = &self.chiamate {
+                muto &= c.GetMute()?.as_bool();
+            }
+            Ok(muto)
+        }
+    }
+
+    fn silenzia(&self, si: bool) -> windows::core::Result<()> {
+        unsafe {
+            self.volume.SetMute(si, std::ptr::null())?;
+            if let Some(c) = &self.chiamate {
+                c.SetMute(si, std::ptr::null())?;
+            }
+            Ok(())
+        }
+    }
 }
 
 fn acquire_enumerator() -> Option<IMMDeviceEnumerator> {
@@ -285,7 +312,13 @@ fn acquire_render_endpoints(enumerator: &IMMDeviceEnumerator) -> Option<RenderEn
     }
 }
 
+fn capture_ids(enumerator: &IMMDeviceEnumerator) -> (String, String) {
+    let id = |role| unsafe { enumerator.GetDefaultAudioEndpoint(eCapture, role).ok().and_then(|d| read_device_id(&d)).unwrap_or_default() };
+    (id(eConsole), id(eCommunications))
+}
+
 fn acquire_capture_endpoints(enumerator: &IMMDeviceEnumerator) -> Option<CaptureEndpoints> {
+    let ids = capture_ids(enumerator);
     unsafe {
         let device = enumerator
             .GetDefaultAudioEndpoint(eCapture, eConsole)
@@ -293,11 +326,25 @@ fn acquire_capture_endpoints(enumerator: &IMMDeviceEnumerator) -> Option<Capture
         let name = clean_device_name(&read_device_friendly_name(&device));
         let volume: IAudioEndpointVolume = device.Activate(CLSCTX_ALL, None).ok()?;
         let meter: Option<IAudioMeterInformation> = device.Activate(CLSCTX_ALL, None).ok();
+        let chiamate = enumerator
+            .GetDefaultAudioEndpoint(eCapture, eCommunications)
+            .ok()
+            .filter(|_| ids.1 != ids.0)
+            .and_then(|d| d.Activate(CLSCTX_ALL, None).ok());
         Some(CaptureEndpoints {
+            ids,
             name,
             volume,
             meter,
+            chiamate,
         })
+    }
+}
+
+/// Il predefinito può cambiare in ogni momento (cuffie attaccate): prima di toccare il microfono si controlla.
+fn segui_microfono(enumerator: &IMMDeviceEnumerator, capture: &mut Option<CaptureEndpoints>) {
+    if capture.as_ref().is_some_and(|c| c.ids != capture_ids(enumerator)) {
+        *capture = acquire_capture_endpoints(enumerator);
     }
 }
 
@@ -709,14 +756,11 @@ pub fn spawn_audio_worker(data: SharedData, rx: Receiver<AudioCommand>) {
                             }
                         }
                         AudioCommand::ToggleMicMute => {
+                            if let Some(ref en) = enumerator {
+                                segui_microfono(en, &mut capture);
+                            }
                             if let Some(ref mic) = capture {
-                                let toggled = unsafe {
-                                    mic.volume.GetMute().and_then(|m| {
-                                        let next = !m.as_bool();
-                                        mic.volume.SetMute(next, std::ptr::null())?;
-                                        Ok(next)
-                                    })
-                                };
+                                let toggled = mic.muto().and_then(|m| mic.silenzia(!m).map(|_| !m));
                                 match toggled {
                                     Ok(now_muted) => {
                                         if let Ok(mut guard) = data.lock() {
@@ -734,12 +778,15 @@ pub fn spawn_audio_worker(data: SharedData, rx: Receiver<AudioCommand>) {
                             }
                         }
                         AudioCommand::SetMicVolume(v) => {
+                            if let Some(ref en) = enumerator {
+                                segui_microfono(en, &mut capture);
+                            }
                             if let Some(ref mic) = capture {
                                 let clamped = v.clamp(0.0, 1.0);
+                                if clamped > 0.005 {
+                                    let _ = mic.silenzia(false);
+                                }
                                 let ok = unsafe {
-                                    if clamped > 0.005 {
-                                        let _ = mic.volume.SetMute(false, std::ptr::null());
-                                    }
                                     mic.volume
                                         .SetMasterVolumeLevelScalar(clamped, std::ptr::null())
                                         .is_ok()
@@ -773,6 +820,7 @@ pub fn spawn_audio_worker(data: SharedData, rx: Receiver<AudioCommand>) {
             if force_device_rescan || last_device_scan.elapsed() >= Duration::from_millis(2500) {
                 last_device_scan = Instant::now();
                 if let Some(ref en) = enumerator {
+                    segui_microfono(en, &mut capture);
                     let live_def_id = unsafe {
                         en.GetDefaultAudioEndpoint(eRender, eConsole)
                             .ok()
@@ -867,11 +915,10 @@ pub fn spawn_audio_worker(data: SharedData, rx: Receiver<AudioCommand>) {
             let mut mic_update: Option<(bool, String, f32, bool, f32)> = None;
             if let Some(ref mic) = capture {
                 unsafe {
-                    if let (Ok(mv), Ok(mm)) = (
+                    if let (Ok(mv), Ok(mm_bool)) = (
                         mic.volume.GetMasterVolumeLevelScalar(),
-                        mic.volume.GetMute(),
+                        mic.muto(),
                     ) {
-                        let mm_bool = mm.as_bool();
                         let mp = if mm_bool {
                             0.0
                         } else {

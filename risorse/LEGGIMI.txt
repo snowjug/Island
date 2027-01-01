@@ -1,14 +1,16 @@
-LIQUIDNOTCH
+ISLAND
 
 INSTALL
-1. Extract the folder and put it somewhere permanent, for example Documents.
-2. Open LiquidNotch.exe. A short welcome page helps you set it up.
+1. Extract the folder first (don't open the program from inside the zip) and put it somewhere
+   permanent, for example Documents.
+2. Open Island.exe. A short welcome page helps you set it up.
 3. If Windows says "Windows protected your PC", choose "More info" and then "Run anyway".
    It happens because the program has no paid digital signature.
+Had LiquidNotch? Quit it first: Island takes over its settings and agent connections.
 
 UPDATE
 When a new version is out the notch tells you: open Settings, About, and press Update.
-By hand: right-click the notch and choose Quit, replace LiquidNotch.exe with the new one, open it.
+By hand: right-click the notch and choose Quit, replace Island.exe with the new one, open it.
 Your settings and shelf files stay where they are.
 
 GOOD TO KNOW
@@ -24,20 +26,22 @@ Weather data by Open-Meteo.com (CC BY 4.0). Everything else is in the Licenses f
 
 REMOVE
 Turn off "Start with Windows" and any connected terminal agents in the settings, right-click the notch and choose Quit.
-Then delete the program folder and, if you want, %LOCALAPPDATA%\LiquidNotch. Take your files off
+Then delete the program folder and, if you want, %LOCALAPPDATA%\IslandNotch. Take your files off
 the shelf first: copies of files dropped from a browser or a mail app live there.
 
 ----------------------------------------------------------------------
 
 INSTALLARE
-1. Estrai la cartella dallo zip e mettila in un posto fisso, per esempio Documenti.
-2. Apri LiquidNotch.exe: una pagina di benvenuto ti aiuta a regolarlo.
+1. Prima estrai la cartella dallo zip (non aprire il programma da dentro lo zip) e mettila in un
+   posto fisso, per esempio Documenti.
+2. Apri Island.exe: una pagina di benvenuto ti aiuta a regolarlo.
 3. Se Windows dice "PC protetto da Windows", premi "Ulteriori informazioni" e poi
    "Esegui comunque": succede perché il programma non ha una firma digitale a pagamento.
+Avevi LiquidNotch? Prima chiudilo: Island ne riprende impostazioni e agenti collegati.
 
 AGGIORNARE
 Quando esce una versione nuova te lo dice il notch: apri Impostazioni, Informazioni, e premi Aggiorna.
-A mano: tasto destro sul notch, Esci, copia il nuovo LiquidNotch.exe al posto del vecchio e aprilo.
+A mano: tasto destro sul notch, Esci, copia il nuovo Island.exe al posto del vecchio e aprilo.
 Impostazioni e file del ripiano restano come prima.
 
 DA SAPERE
@@ -54,5 +58,5 @@ Dati meteo di Open-Meteo.com (CC BY 4.0). Tutto il resto è nella cartella Licen
 TOGLIERLO
 Spegni "Avvio con Windows" e gli agenti nel terminale collegati nelle impostazioni,
 poi tasto destro sul notch ed Esci.
-Cancella la cartella del programma e, se vuoi, anche %LOCALAPPDATA%\LiquidNotch.
+Cancella la cartella del programma e, se vuoi, anche %LOCALAPPDATA%\IslandNotch.
 Prima riprendi i file dal ripiano: le copie di quelli arrivati da browser o posta stanno lì.

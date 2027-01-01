@@ -24,7 +24,7 @@ static CAMBIATO: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 static APERTA: AtomicBool = AtomicBool::new(false);
 
 fn file() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|b| PathBuf::from(b).join("LiquidNotch").join("meteo.json"))
+    Some(crate::pacchetto::dati()?.join("meteo.json"))
 }
 
 pub fn carica() -> Option<Luogo> {

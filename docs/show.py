@@ -142,7 +142,7 @@ def end_card():
     pad = Image.new("RGBA", (290, 290), (0, 0, 0, 0))
     pad.alpha_composite(icon, (50, 50))
     out.append((demo.premul(pad), (W - 290) // 2, 270, 0))
-    for s, font, y, a, o in (("LiquidNotch", f, 588, 255, 3), ("Free and open source, for Windows 11", g, 684, 235, 5), ("github.com/snowjug/Island", u, 768, 255, 7)):
+    for s, font, y, a, o in (("Island", f, 588, 255, 3), ("Free and open source, for Windows 11", g, 684, 235, 5), ("github.com/snowjug/Island", u, 768, 255, 7)):
         w = int(font.getlength(s)) + 120
         img = Image.new("RGBA", (w, 200), (0, 0, 0, 0))
         ImageDraw.Draw(img).text((w / 2, 100), s, font=font, fill=(8, 6, 20, 190), anchor="mm")

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::time::Instant;
 
-use windows::core::{w, Interface, HSTRING};
+use windows::core::{w, Interface, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, D2DERR_RECREATE_TARGET, FILETIME, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -185,7 +185,7 @@ fn versione(n: &Novita) -> Vec<Riga> {
             if g == Guaio::Cartella { tr("Non posso scrivere nella cartella del programma") } else { tr("Non è partita, quindi è tornata quella di prima") },
             Ctrl::Bottone(tr("Scarica a mano")), Fai::Novita),
         (_, Some(v)) => Riga::new("download-simple", tf("È uscita la {}", &[v]), tr("Si scarica e si riavvia da solo. Impostazioni e file restano"), Ctrl::Bottone(tr("Aggiorna")), Fai::Aggiorna),
-        (Attuale, None) => Riga::new("check-circle", tr("LiquidNotch è aggiornato"), tr("Hai l'ultima versione"), Ctrl::Bottone(tr("Controlla")), Fai::Controlla),
+        (Attuale, None) => Riga::new("check-circle", tr("Island è aggiornato"), tr("Hai l'ultima versione"), Ctrl::Bottone(tr("Controlla")), Fai::Controlla),
         _ => Riga::new("arrows-clockwise", tr("Versione nuova"), tr("Guarda se ne è uscita una"), Ctrl::Bottone(tr("Controlla")), Fai::Controlla),
     };
     let mut v = vec![riga];
@@ -389,6 +389,8 @@ fn pagina(sez: usize, f: &Fatti) -> Vec<Gruppo> {
                     let s = &STRUMENTI[i as usize];
                     let spiega = match stato {
                         Stato::Illeggibile => tr("Le sue impostazioni non si leggono: non le tocco"),
+                        // Avviato da dentro lo zip il programma sparisce: il gancio punterebbe nel vuoto
+                        Stato::Spento if crate::attese::provvisorio() => tr("Prima estrai Island dallo zip: da qui il collegamento non durerebbe"),
                         // Codex non esegue un gancio nuovo finché non lo si approva da lui
                         Stato::Acceso if s.nome == "Codex" => tr("Ora approvalo in Codex: scrivi /hooks"),
                         Stato::Acceso => tr("Collegato. Vale per le sessioni nuove"),
@@ -445,14 +447,17 @@ fn pagina(sez: usize, f: &Fatti) -> Vec<Gruppo> {
             ]
         }
         INFORMAZIONI => vec![
-            g("", {
+            g("", if crate::pacchetto::impacchettato() {
+                vec![Riga::new("check-circle", tr("Gli aggiornamenti arrivano dal Microsoft Store"), tr("Si installano da soli"), Niente, Fai::Niente)]
+            } else {
                 let mut v = versione(&f.novita);
                 v.push(Riga::new("bell", tr("Avvisami delle versioni nuove"), tr("Guarda su GitHub una volta al giorno. Installa solo se lo dici tu"), Interruttore(c.aggiornamenti), Config(|c, _| c.aggiornamenti = !c.aggiornamenti)));
                 v
             }),
             g("", vec![
                 Riga::new("shield-check", tr("I tuoi dati restano qui"), {
-                    let siti: Vec<_> = [("open-meteo.com", true), ("lrclib.net", c.parole), ("github.com", c.aggiornamenti)].into_iter().filter(|s| s.1).map(|s| s.0).collect();
+                    let github = c.aggiornamenti && !crate::pacchetto::impacchettato();
+                    let siti: Vec<_> = [("open-meteo.com", true), ("lrclib.net", c.parole), ("github.com", github)].into_iter().filter(|s| s.1).map(|s| s.0).collect();
                     tf("Va online solo su {}. Nessun account", &[&siti.join(", ")])
                 }, Niente, Fai::Niente),
             ]),
@@ -1039,7 +1044,7 @@ impl Fin {
             self.anello(z, q, 11.0);
             self.zone.push((q, z));
         }
-        self.testo(&format!("LiquidNotch {}", env!("CARGO_PKG_VERSION")), r(28.0, h - 40.0, LATO - 40.0, 20.0), 11.5, 500, Lato::Sx, false, bianco(T3));
+        self.testo(&format!("Island {}", env!("CARGO_PKG_VERSION")), r(28.0, h - 40.0, LATO - 40.0, 20.0), 11.5, 500, Lato::Sx, false, bianco(T3));
 
         // Pagina
         let dx = w - 26.0;
@@ -1201,7 +1206,7 @@ impl Fin {
 
     fn intestazione(&self, x: f32, _dx: f32, y: f32, a: f32) -> f32 {
         self.marchio(x + 4.0, y + 9.0, 1.15, a);
-        self.testo("LiquidNotch", r(x + 96.0, y, 300.0, 28.0), 19.0, 650, Lato::Sx, false, bianco(T1 * a));
+        self.testo("Island", r(x + 96.0, y, 300.0, 28.0), 19.0, 650, Lato::Sx, false, bianco(T1 * a));
         self.testo(&tf("Versione {}", &[&env!("CARGO_PKG_VERSION")]), r(x + 96.0, y + 27.0, 300.0, 20.0), 12.5, 450, Lato::Sx, false, bianco(T2 * a));
         y + 66.0
     }
@@ -1210,7 +1215,7 @@ impl Fin {
         let (x, dx) = (56.0, w - 56.0);
         let y = 34.0 + sotto;
         self.marchio(w * 0.5 - 40.0, y, 1.25, a);
-        self.testo(tr("Benvenuto in LiquidNotch"), r(x, y + 46.0, dx - x, 36.0), 25.0, 650, Lato::Centro, false, bianco(T1 * a));
+        self.testo(tr("Benvenuto in Island"), r(x, y + 46.0, dx - x, 36.0), 25.0, 650, Lato::Centro, false, bianco(T1 * a));
         self.testo(tr("Tre cose da sapere, poi è tutto tuo."), r(x, y + 82.0, dx - x, 22.0), 13.5, 450, Lato::Centro, false, bianco(T2 * a));
         let (cy, vuoto) = (y + 124.0, 14.0);
         let largo = (dx - x - 2.0 * vuoto) / 3.0;
@@ -1524,8 +1529,9 @@ pub fn chiudi() {
 
 unsafe fn esegui(f: Fin) -> windows::core::Result<()> {
     let inst = GetModuleHandleW(None)?;
-    let classe = w!("LiquidNotchImpostazioni");
-    let icona = crate::monitors::create_tray_icon().unwrap_or_default();
+    let classe = w!("IslandNotchSettings");
+    // Quella grande del programma: Windows la rimpicciolisce per la barra del titolo
+    let icona = LoadIconW(inst, PCWSTR(1 as *const u16)).unwrap_or_default();
     RegisterClassW(&WNDCLASSW {
         lpfnWndProc: Some(proc),
         hInstance: inst.into(),
@@ -1546,7 +1552,7 @@ unsafe fn esegui(f: Fin) -> windows::core::Result<()> {
     let _ = AdjustWindowRectExForDpi(&mut q, stile, false, WINDOW_EX_STYLE(0), dpi);
     let (w, h) = ((q.right - q.left).min(a.right - a.left), (q.bottom - q.top).min(a.bottom - a.top));
     let benvenuto = f.sez == BENVENUTO;
-    let titolo = if benvenuto { "LiquidNotch".into() } else { format!("LiquidNotch · {}", tr("Impostazioni")) };
+    let titolo = if benvenuto { "Island".into() } else { format!("Island · {}", tr("Impostazioni")) };
     let hwnd = CreateWindowExW(
         WINDOW_EX_STYLE(0), classe, &HSTRING::from(titolo), stile,
         (a.left + a.right - w) / 2, (a.top + a.bottom - h) / 2, w, h, None, None, inst, None,
@@ -1567,7 +1573,6 @@ unsafe fn esegui(f: Fin) -> windows::core::Result<()> {
         let _ = TranslateMessage(&m);
         DispatchMessageW(&m);
     }
-    let _ = DestroyIcon(icona);
     Ok(())
 }
 
@@ -1598,7 +1603,7 @@ unsafe fn esterno(hwnd: HWND, f: Option<Fai>) {
 }
 
 fn cartella() -> Option<std::path::PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|b| std::path::PathBuf::from(b).join("LiquidNotch"))
+    crate::pacchetto::dati()
 }
 
 fn scrivi_licenze() -> Option<std::path::PathBuf> {

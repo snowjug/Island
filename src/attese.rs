@@ -90,11 +90,11 @@ pub const STRUMENTI: [Strumento; 7] = [
         modo: Modo::Voci(Forma::PowerShell, &[("Notification", None, "chiede"), ("BeforeAgent", None, "fine"), ("AfterAgent", None, "fine")]),
     },
     Strumento {
-        chiave: "copilot", nome: "Copilot CLI", variabile: "COPILOT_HOME", cartella: ".copilot", file: "hooks/liquidnotch.json",
+        chiave: "copilot", nome: "Copilot CLI", variabile: "COPILOT_HOME", cartella: ".copilot", file: "hooks/island-notch.json",
         modo: Modo::Ganci(&[("notification", Some("permission_prompt|elicitation_dialog"), "chiede"), ("userPromptSubmitted", None, "fine"), ("agentStop", None, "fine")]),
     },
-    Strumento { chiave: "opencode", nome: "OpenCode", variabile: "XDG_CONFIG_HOME", cartella: ".config/opencode", file: "plugin/liquidnotch.js", modo: Modo::Plugin },
-    Strumento { chiave: "kilo", nome: "Kilo Code CLI", variabile: "XDG_CONFIG_HOME", cartella: ".config/kilo", file: "plugin/liquidnotch.js", modo: Modo::Plugin },
+    Strumento { chiave: "opencode", nome: "OpenCode", variabile: "XDG_CONFIG_HOME", cartella: ".config/opencode", file: "plugin/island-notch.js", modo: Modo::Plugin },
+    Strumento { chiave: "kilo", nome: "Kilo Code CLI", variabile: "XDG_CONFIG_HOME", cartella: ".config/kilo", file: "plugin/island-notch.js", modo: Modo::Plugin },
     Strumento {
         chiave: "qwen", nome: "Qwen Code", variabile: "", cartella: ".qwen", file: "settings.json",
         modo: Modo::Voci(Forma::Diretta, &[("Notification", Some("permission_prompt"), "chiede"), ("UserPromptSubmit", None, "fine"), ("Stop", None, "fine")]),
@@ -142,8 +142,23 @@ impl Strumento {
 
     /// Accende o spegne il collegamento. In caso di dubbio lascia tutto com'è e dice di no.
     pub fn collega(&self, si: bool, cfg: &AppConfig) -> bool {
+        if si && provvisorio() {
+            return false;
+        }
         let (Some(casa), Some(exe)) = (self.casa().filter(|d| d.is_dir()), questo_programma()) else { return false };
         self.scrivi(&casa.join(self.file), &exe, si, cfg.rispondi_codex).is_some()
+    }
+
+    /// Il file tutto nostro si chiamava come il programma di prima: chi l'aveva collegato resta collegato, a Island.
+    fn eredita(&self, casa: &Path, exe: &str, codex: bool) {
+        let vecchio = casa.join(self.file.replace("island-notch", "liquidnotch"));
+        if vecchio.ends_with(self.file) {
+            return;
+        }
+        let suo = std::fs::read_to_string(&vecchio).is_ok_and(|t| t.contains(OPZIONE) && t.contains(self.chiave));
+        if suo && self.scrivi(&casa.join(self.file), exe, true, codex).is_some() {
+            let _ = std::fs::remove_file(vecchio);
+        }
     }
 
     fn scrivi(&self, p: &Path, exe: &str, si: bool, codex: bool) -> Option<()> {
@@ -168,7 +183,7 @@ impl Strumento {
                 }
                 if prima.is_some() && !ha_voci(&originale, self.chiave) {
                     // Una copia di com'era prima di metterci mano
-                    std::fs::copy(p, accanto(p, "prima-di-liquidnotch")).ok()?;
+                    std::fs::copy(p, accanto(p, "before-island")).ok()?;
                 }
                 sostituisci(p, serde_json::to_string_pretty(&v).ok()? + "\n")
             }
@@ -196,7 +211,18 @@ impl Strumento {
 }
 
 fn questo_programma() -> Option<String> {
-    Some(std::env::current_exe().ok()?.to_str()?.trim_start_matches(r"\\?\").to_string())
+    Some(crate::pacchetto::programma()?.to_str()?.trim_start_matches(r"\\?\").to_string())
+}
+
+/// Avviato da dentro uno zip, o da un'altra cartella temporanea: fra poco il programma non c'è più.
+pub fn provvisorio() -> bool {
+    !crate::pacchetto::impacchettato() && std::env::current_exe().is_ok_and(|e| sta_in(&e, &std::env::temp_dir()))
+}
+
+fn sta_in(p: &Path, cartella: &Path) -> bool {
+    // La cartella temporanea può arrivare coi nomi corti: si confrontano quelli veri
+    let vero = |x: &Path| std::fs::canonicalize(x).unwrap_or_else(|_| x.into()).to_string_lossy().trim_start_matches(r"\\?\").to_lowercase();
+    vero(p).starts_with(&format!("{}\\", vero(cartella).trim_end_matches('\\')))
 }
 
 fn leggi_json(byte: &[u8]) -> Option<Value> {
@@ -222,7 +248,7 @@ fn sostituisci(p: &Path, testo: String) -> Option<()> {
     if std::fs::read(&vero).is_ok_and(|b| b == testo.as_bytes()) {
         return Some(());
     }
-    let tmp = accanto(&vero, "liquidnotch-tmp");
+    let tmp = accanto(&vero, "island-tmp");
     let fatto = std::fs::write(&tmp, &testo).and_then(|_| std::fs::rename(&tmp, &vero));
     if fatto.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -300,8 +326,13 @@ fn metti_voci(v: &mut Value, eventi: &[(&str, Option<&str>, &str)], gancio: impl
 /// Il programma è stato spostato: chi era collegato deve trovarlo dov'è adesso.
 /// Lo stesso quando cambia come ci si deve collegare.
 pub fn aggiorna_percorsi(cfg: &AppConfig) {
-    for s in STRUMENTI.iter().filter(|s| s.presente() && s.stato() == Stato::Acceso) {
-        s.collega(true, cfg);
+    let Some(exe) = questo_programma().filter(|_| !provvisorio()) else { return };
+    for s in &STRUMENTI {
+        let Some(casa) = s.casa().filter(|d| d.is_dir()) else { continue };
+        s.eredita(&casa, &exe, cfg.rispondi_codex);
+        if s.stato() == Stato::Acceso {
+            s.collega(true, cfg);
+        }
     }
 }
 
@@ -338,7 +369,7 @@ struct Biglietto {
 }
 
 fn cassetta() -> Option<PathBuf> {
-    Some(variabile("LOCALAPPDATA")?.join("LiquidNotch").join("attese"))
+    Some(crate::pacchetto::dati()?.join("attese"))
 }
 
 /// Chiamato da un agente? Allora si fa quello che chiede e il notch non si apre.
@@ -449,7 +480,7 @@ fn posto_risposta(p: &Path) -> PathBuf {
 
 /// Senza il notch aperto nessuno può premere niente.
 fn notch_aperto() -> bool {
-    unsafe { FindWindowW(w!("LiquidNotchV2WindowClass"), None).is_ok() }
+    unsafe { FindWindowW(w!("IslandNotchWindowClass"), None).is_ok() }
 }
 
 /// Aspetta il pulsante premuto sul notch. Se il biglietto sparisce hanno risposto altrove: non c'è niente da dire.
@@ -1209,14 +1240,14 @@ mod tests {
         assert_eq!(chat_codex("claude", "019b-a1"), None);
     }
 
-    const EXE: &str = r"C:\Program Files\L'app\LiquidNotch.exe";
+    const EXE: &str = r"C:\Program Files\L'app\Island.exe";
 
     fn strumento(chiave: &str) -> &'static Strumento {
         STRUMENTI.iter().find(|s| s.chiave == chiave).unwrap()
     }
 
     fn prova(nome: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("liquidnotch-attese-{nome}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("island-attese-{nome}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -1243,7 +1274,7 @@ mod tests {
             // Tolto, il file è identico a prima: stesso ordine, stesse voci sue
             s.scrivi(&p, EXE, false, false).unwrap();
             assert_eq!(std::fs::read_to_string(&p).unwrap(), suo, "{}", s.nome);
-            assert_eq!(std::fs::read_to_string(accanto(&p, "prima-di-liquidnotch")).unwrap(), suo);
+            assert_eq!(std::fs::read_to_string(accanto(&p, "before-island")).unwrap(), suo);
         }
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -1294,13 +1325,40 @@ mod tests {
     }
 
     #[test]
+    fn chi_era_collegato_a_liquidnotch_passa_a_island() {
+        let d = prova("eredita");
+        for s in STRUMENTI.iter().filter(|s| !matches!(s.modo, Modo::Voci(..))) {
+            let casa = d.join(s.chiave);
+            let vecchio = casa.join(s.file.replace("island-notch", "liquidnotch"));
+            std::fs::create_dir_all(vecchio.parent().unwrap()).unwrap();
+            std::fs::write(&vecchio, format!("{OPZIONE} {}", s.chiave)).unwrap();
+            s.eredita(&casa, EXE, false);
+            assert!(!vecchio.exists() && std::fs::read_to_string(casa.join(s.file)).unwrap().contains("Island.exe"), "{}", s.nome);
+            // Con quel nome ma non nostro: resta
+            std::fs::write(&vecchio, "di un altro").unwrap();
+            s.eredita(&casa, EXE, false);
+            assert!(vecchio.exists());
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn si_riconosce_una_cartella_temporanea() {
+        assert!(sta_in(Path::new(r"C:\T\x.zip.1\Island.exe"), Path::new(r"c:\t\")));
+        assert!(!sta_in(Path::new(r"C:\Tools\Island.exe"), Path::new(r"C:\T")));
+        let d = prova("temporanea");
+        assert!(sta_in(&d, &std::env::temp_dir()));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn i_file_tutti_nostri_vanno_e_vengono() {
         let d = prova("nostri");
         for s in STRUMENTI.iter().filter(|s| !matches!(s.modo, Modo::Voci(..))) {
             let p = d.join(s.chiave).join(s.file);
             s.scrivi(&p, EXE, true, false).unwrap();
             let t = std::fs::read_to_string(&p).unwrap();
-            assert!(t.contains(r"C:\\Program Files\\L'app\\LiquidNotch.exe") && t.contains(s.chiave) && !t.contains('@'), "{t}");
+            assert!(t.contains(r"C:\\Program Files\\L'app\\Island.exe") && t.contains(s.chiave) && !t.contains('@'), "{t}");
             s.scrivi(&p, EXE, false, false).unwrap();
             assert!(!p.exists());
             s.scrivi(&p, EXE, false, false).unwrap();
@@ -1311,9 +1369,9 @@ mod tests {
     #[test]
     fn la_riga_di_comando_giusta_per_ogni_shell() {
         let c = |f| gancio_per(f, "x", EXE, "chiede");
-        assert_eq!(c(Forma::Diretta)["command"], "C:/Program Files/L'app/LiquidNotch.exe");
-        assert_eq!(c(Forma::Riga)["command"], r#"cmd /d /c "C:\Program Files\L'app\LiquidNotch.exe" --agente x chiede"#);
-        assert_eq!(c(Forma::PowerShell)["command"], r"& 'C:\Program Files\L''app\LiquidNotch.exe' --agente x chiede | Out-Null");
+        assert_eq!(c(Forma::Diretta)["command"], "C:/Program Files/L'app/Island.exe");
+        assert_eq!(c(Forma::Riga)["command"], r#"cmd /d /c "C:\Program Files\L'app\Island.exe" --agente x chiede"#);
+        assert_eq!(c(Forma::PowerShell)["command"], r"& 'C:\Program Files\L''app\Island.exe' --agente x chiede | Out-Null");
         assert!([Forma::Diretta, Forma::Riga, Forma::PowerShell].into_iter().all(|f| nostro(&c(f), "x") && !nostro(&c(f), "y")));
     }
 

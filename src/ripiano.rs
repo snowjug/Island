@@ -61,7 +61,7 @@ impl Voce {
 // ── Elenco ───────────────────────────────────────────────────────────────────
 
 fn base() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|b| PathBuf::from(b).join("LiquidNotch"))
+    crate::pacchetto::dati()
 }
 
 fn deposito() -> Option<PathBuf> {

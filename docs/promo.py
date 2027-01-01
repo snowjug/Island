@@ -22,7 +22,7 @@ VIDEOS = {
         (10.4, 11.9, "Your AI limits", "See how much is left"),
         (13.2, 16.3, "It glows when an agent", "is waiting for you"),
         (17.5, 19.5, "Notifications", "drop right out of it"),
-        (19.9, 22.3, "LiquidNotch", "Free and open source, on GitHub"),
+        (19.9, 22.3, "Island", "Free and open source, on GitHub"),
         (22.9, 99.0, "A liquid glass notch", "for Windows 11"),
     ]),
     "update": (17.55, 720, [
@@ -31,7 +31,7 @@ VIDEOS = {
         (5.1, 6.5, "And when it's done", "you'll know"),
         (7.3, 9.9, "In the terminal too", "Claude Code, Codex, Gemini CLI and more"),
         (12.1, 14.4, "Nothing gets covered", "Your music and stats stay in sight"),
-        (15.2, 16.95, "LiquidNotch 1.1", "Free and open source, on GitHub"),
+        (15.2, 16.95, "Island 1.1", "Free and open source, on GitHub"),
         (17.2, 99.0, "Your agent needs you?", "The notch lights up"),
     ]),
     "reply": (18.0, 1040, [
@@ -41,7 +41,7 @@ VIDEOS = {
         (8.3, 10.3, "T3 Code", "It keeps open questions on your PC"),
         (10.8, 13.0, "Click the one you want", "and you're in that chat"),
         (13.4, 15.3, "Answer it", "and it leaves the list"),
-        (15.7, 17.4, "LiquidNotch", "Free and open source, on GitHub"),
+        (15.7, 17.4, "Island", "Free and open source, on GitHub"),
         (17.7, 99.0, "How does it know", "when an agent needs you?"),
     ]),
 }

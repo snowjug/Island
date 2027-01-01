@@ -24,7 +24,7 @@ jobs:
         shell: powershell
         run: |
           .\condividi.ps1
-          Copy-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LiquidNotch.zip') .
-          (Get-FileHash LiquidNotch.zip).Hash
+          Copy-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Island.zip') .
+          (Get-FileHash Island.zip).Hash
       - shell: bash
-        run: gh release create "$TAG" LiquidNotch.zip --draft --target "$GITHUB_SHA" --title "LiquidNotch ${TAG#v}" --notes-file "docs/releases/$TAG.md"
+        run: gh release create "$TAG" Island.zip --draft --target "$GITHUB_SHA" --title "Island ${TAG#v}" --notes-file "docs/releases/$TAG.md"

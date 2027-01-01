@@ -1,5 +1,5 @@
-// Creato da LiquidNotch: accende il notch quando l'agente aspetta una risposta.
-// Si toglie dalle impostazioni di LiquidNotch, oppure cancellando questo file.
+// Creato da Island: accende il notch quando l'agente aspetta una risposta.
+// Si toglie dalle impostazioni di Island, oppure cancellando questo file.
 import { spawn } from "node:child_process"
 
 const EXE = "@EXE@"
@@ -13,7 +13,7 @@ function dillo(cosa, id, cartella) {
   } catch {}
 }
 
-export const LiquidNotch = async ({ directory }) => {
+export const Island = async ({ directory }) => {
   // Le domande aperte: sessione, e l'attesa prima di dirlo. Chi riceve un sì automatico non fa in tempo ad accendere niente
   const aperte = new Map()
   const chiudi = (id) => {

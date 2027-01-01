@@ -13,12 +13,25 @@ use serde_json::Value;
 use crate::state::AppConfig;
 
 const RUN_SUBKEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const RUN_VALUE_NAME: PCWSTR = w!("LiquidNotch");
+const RUN_VALUE_NAME: PCWSTR = w!("IslandNotch");
 
 fn config_path() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .or_else(|| std::env::var_os("APPDATA"))?;
-    Some(PathBuf::from(base).join("LiquidNotch").join("config.json"))
+    Some(crate::pacchetto::dati()?.join("config.json"))
+}
+
+/// Chi aveva LiquidNotch, o passa allo Store da Island scaricato, ritrova le sue scelte: si copiano e quelle di
+/// prima restano dov'erano. Solo al primo avvio.
+fn eredita(nuova: &Path, vecchie: &[PathBuf]) {
+    if nuova.join("config.json").exists() {
+        return;
+    }
+    let Some(da) = vecchie.iter().find(|d| d.join("config.json").is_file()) else { return };
+    if fs::create_dir_all(nuova).is_ok() {
+        // Le impostazioni per ultime: se qualcosa va storto si riprova la volta dopo
+        for f in ["meteo.json", "config.json"] {
+            let _ = fs::copy(da.join(f), nuova.join(f));
+        }
+    }
 }
 
 /// Mai avviato prima su questo PC.
@@ -27,6 +40,9 @@ pub fn primo_avvio() -> bool {
 }
 
 pub fn load_config() -> AppConfig {
+    if let (Some(nuova), Some(locale)) = (crate::pacchetto::dati(), crate::pacchetto::locale()) {
+        eredita(&nuova, &[locale.join(crate::pacchetto::CARTELLA), locale.join("LiquidNotch")]);
+    }
     let mut cfg = config_path().map(|p| leggi_config(&p)).unwrap_or_default();
     // Chi parte da zero trova quello che ha già scelto in Windows; dopo decide l'interruttore del notch
     if primo_avvio() {
@@ -156,6 +172,9 @@ fn scrivi_config(path: &Path, cfg: &AppConfig) {
 }
 
 pub fn is_autostart_enabled() -> bool {
+    if crate::pacchetto::impacchettato() {
+        return crate::pacchetto::avvio_acceso();
+    }
     unsafe {
         let mut hkey = HKEY::default();
         if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_SUBKEY, 0, KEY_READ, &mut hkey).is_err() {
@@ -171,6 +190,10 @@ pub fn is_autostart_enabled() -> bool {
 }
 
 pub fn set_autostart(enabled: bool) -> bool {
+    if crate::pacchetto::impacchettato() {
+        crate::pacchetto::avvio(enabled);
+        return is_autostart_enabled();
+    }
     unsafe {
         let mut hkey = HKEY::default();
         if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_SUBKEY, 0, KEY_SET_VALUE, &mut hkey).is_err() {
@@ -200,8 +223,28 @@ mod tests {
     use crate::state::NotchStyle;
 
     #[test]
+    fn chi_aveva_liquidnotch_ritrova_le_scelte() {
+        let dir = std::env::temp_dir().join(format!("island-eredita-{}", std::process::id()));
+        let [nuova, store, vecchia] = ["IslandNotch", "pacchetto", "LiquidNotch"].map(|n| dir.join(n));
+        fs::create_dir_all(&vecchia).unwrap();
+        fs::write(vecchia.join("config.json"), "{\"scala\": 120}").unwrap();
+        fs::write(vecchia.join("meteo.json"), "{}").unwrap();
+        eredita(&nuova, &[nuova.clone(), vecchia.clone()]);
+        assert_eq!(leggi_config(&nuova.join("config.json")).scala, 120);
+        assert!(nuova.join("meteo.json").is_file() && vecchia.join("config.json").is_file());
+        // Una volta sola: le scelte nuove non si sovrascrivono
+        fs::write(nuova.join("config.json"), "{\"scala\": 130}").unwrap();
+        eredita(&nuova, std::slice::from_ref(&vecchia));
+        assert_eq!(leggi_config(&nuova.join("config.json")).scala, 130);
+        // Passando allo Store vale prima Island scaricato, poi LiquidNotch
+        eredita(&store, &[nuova.clone(), vecchia]);
+        assert_eq!(leggi_config(&store.join("config.json")).scala, 130);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn una_config_rotta_si_mette_da_parte() {
-        let dir = std::env::temp_dir().join(format!("liquidnotch-config-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("island-config-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let (p, rotta) = (dir.join("config.json"), dir.join("config.json.rotto"));
         fs::write(&p, serde_json::to_string(&AppConfig { pinned: true, ..Default::default() }).unwrap()).unwrap();

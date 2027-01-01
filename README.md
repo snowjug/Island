@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="LiquidNotch: your AI agents, your music and your PC, in one piece of liquid glass. A notch at the top of the screen shows a bubble for each agent, and a Claude Code request is answered with one click on Allow." width="100%">
+<img src="docs/assets/banner.svg" alt="Island: your AI agents, your music and your PC, in one piece of liquid glass. A notch at the top of the screen shows a bubble for each agent, and a Claude Code request is answered with one click on Allow." width="100%">
 
 <br>
 
@@ -13,7 +13,7 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 
 <br>
 
-<a href="https://github.com/snowjug/Island/releases/latest/download/LiquidNotch.zip"><img alt="Download for Windows 11" src="https://img.shields.io/badge/DOWNLOAD-FOR_WINDOWS_11-9EC0FF?style=for-the-badge&labelColor=0B1020"></a>
+<a href="https://github.com/snowjug/Island/releases/latest/download/Island.zip"><img alt="Download for Windows 11" src="https://img.shields.io/badge/DOWNLOAD-FOR_WINDOWS_11-9EC0FF?style=for-the-badge&labelColor=0B1020"></a>
 <a href="#watch"><img alt="Watch the 47 second demo" src="https://img.shields.io/badge/WATCH-THE_47_SECOND_DEMO-FF847A?style=for-the-badge&labelColor=0B1020&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik04IDV2MTRsMTEtN3oiLz48L3N2Zz4%3D"></a>
 <a href="https://github.com/snowjug/Island/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/snowjug/Island?style=for-the-badge&label=RELEASE&color=8CE0BA&labelColor=0B1020"></a>
 <a href="https://github.com/snowjug/Island/actions/workflows/windows.yml"><img alt="Windows CI status" src="https://img.shields.io/github/actions/workflow/status/snowjug/Island/windows.yml?branch=main&style=for-the-badge&label=WINDOWS_CI&labelColor=0B1020"></a>
@@ -53,7 +53,7 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 
 ## ✨ Overview
 
-**LiquidNotch** is a notch for Windows 11 that stays out of your way until you need it. Resting at the top of the screen, it shows the time and whatever numbers you picked. When an AI agent needs you, it lights up. Rest the mouse on it and it opens into a full panel (agents, media, controls, system, notifications, clipboard and timer), drawn on live glass that bends whatever is behind it.
+**Island** is a notch for Windows 11 that stays out of your way until you need it. Resting at the top of the screen, it shows the time and whatever numbers you picked. When an AI agent needs you, it lights up. Rest the mouse on it and it opens into a full panel (agents, media, controls, system, notifications, clipboard and timer), drawn on live glass that bends whatever is behind it.
 
 > *Stop checking on your agents. Let them tap you on the shoulder.*
 
@@ -65,9 +65,9 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 
 </div>
 
-### LiquidNotch vs. checking by hand
+### Island vs. checking by hand
 
-| | Tabbing between windows | **With LiquidNotch** |
+| | Tabbing between windows | **With Island** |
 |---|---|---|
 | **Who needs me?** | Alt-tab through every terminal | That agent's bubble turns amber with a **?** and the notch glows |
 | **Approving a command** | Find the window, read, type | Read it in full on the notch, press **Allow** or **Deny** (Claude Code, Codex) |
@@ -79,11 +79,11 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 
 <a id="watch"></a>
 
-## 🎥 Watch: LiquidNotch in 47 seconds
+## 🎥 Watch: Island in 47 seconds
 
 <div align="center">
 
-<a href="https://cdn.jsdelivr.net/gh/snowjug/Island@main/docs/demo.mp4"><img src="docs/demo.webp" alt="LiquidNotch demo: a bubble for each AI agent, answering Claude from the notch, then the panel, music and notifications" width="860"></a>
+<a href="https://cdn.jsdelivr.net/gh/snowjug/Island@main/docs/demo.mp4"><img src="docs/demo.webp" alt="Island demo: a bubble for each AI agent, answering Claude from the notch, then the panel, music and notifications" width="860"></a>
 
 <br>
 
@@ -131,7 +131,7 @@ python docs/demo.py     # writes docs/demo.mp4 and docs/demo.webp; needs numpy, 
 
 Running several coding agents is fast, until one of them quietly stops to ask a question.
 
-| Why agent work stalls | What LiquidNotch does about it |
+| Why agent work stalls | What Island does about it |
 |---|---|
 | An agent waits for permission while you work elsewhere | The notch glows amber and, after a minute, says how long it has been waiting |
 | Several agents run at once and you lose track | One bubble per agent, with its own logo and state |
@@ -172,16 +172,16 @@ Point at a bubble to see which chat it is and for how long; click it to go there
 | **Codex** (terminal and app) | ✅ | ✅ opt-in | hook in `.codex\hooks.json`, approved once with `/hooks` |
 | **Antigravity CLI** | ✅ | | reads the terminal's title; on by default, changes nothing |
 | **Gemini CLI** | ✅ | | hook in `.gemini\settings.json` |
-| **Copilot CLI** | ✅ | | `.copilot\hooks\liquidnotch.json` |
-| **OpenCode** | ✅ | | `.config\opencode\plugin\liquidnotch.js` |
-| **Kilo Code CLI** | ✅ | | `.config\kilo\plugin\liquidnotch.js` |
+| **Copilot CLI** | ✅ | | `.copilot\hooks\island-notch.json` |
+| **OpenCode** | ✅ | | `.config\opencode\plugin\island-notch.js` |
+| **Kilo Code CLI** | ✅ | | `.config\kilo\plugin\island-notch.js` |
 | **Qwen Code** | ✅ | | hook in `.qwen\settings.json` |
 | **[T3 Code](https://github.com/pingdotgg/t3code)** (every agent in it) | ✅ plus working, done, error | ✅ Claude chats, with Claude Code connected | reads T3 Code's database; works right away |
 
 The **working**, **done** and **error** states come from T3 Code. Agents in a plain terminal show up when they need you.
 
 > [!IMPORTANT]
-> Terminal agents start **off** (except Antigravity). Switch them on in *Settings → Alerts → Agents in the terminal*. LiquidNotch then adds a hook to that agent's own configuration, keeps a `.prima-di-liquidnotch` copy of an existing settings file before editing it, and removes the hook when you switch it off. A file it can't read is left alone. Agents running inside WSL can't be connected.
+> Terminal agents start **off** (except Antigravity). Switch them on in *Settings → Alerts → Agents in the terminal*. Island then adds a hook to that agent's own configuration, keeps a `.before-island` copy of an existing settings file before editing it, and removes the hook when you switch it off. A file it can't read is left alone. Connections made by LiquidNotch move over on their own. Agents running inside WSL can't be connected.
 
 <details>
 <summary><b>Agent-specific details</b></summary>
@@ -297,7 +297,7 @@ flowchart TD
     WIN["Windows<br/>media, audio, notifications,<br/>GPU and CPU, clipboard"]
     NET["open-meteo, lrclib,<br/>GitHub releases"]
 
-    CLI -->|"LiquidNotch.exe --agente"| NOTE[("Note files")]
+    CLI -->|"Island.exe --agente"| NOTE[("Note files")]
     NOTE --> ATT["attese.rs"]
     AG -->|"window title"| ATT
     T3 -->|"read only"| T3R["t3.rs, agenti.rs"]
@@ -347,7 +347,7 @@ flowchart TD
 
 | ① Ask | ② Note | ③ Light up | ④ You press | ⑤ Continue |
 |:---:|:---:|:---:|:---:|:---:|
-| Claude Code fires its `PermissionRequest` hook | LiquidNotch writes down what it asks | The bubble turns amber and the notch shows the command or the changed lines | **Allow**, **Deny** or an answer | The hook prints your decision and Claude carries on |
+| Claude Code fires its `PermissionRequest` hook | Island writes down what it asks | The bubble turns amber and the notch shows the command or the changed lines | **Allow**, **Deny** or an answer | The hook prints your decision and Claude carries on |
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false, "actorMargin": 40, "messageFontSize": 13, "noteFontSize": 13}}}%%
@@ -374,7 +374,7 @@ sequenceDiagram
   end
 ```
 
-The hook is `LiquidNotch.exe --agente`: the same executable, started by the agent. It never opens a second notch, and if nobody could see the question (`claude -p`) it doesn't keep the agent waiting.
+The hook is `Island.exe --agente`: the same executable, started by the agent. It never opens a second notch, and if nobody could see the question (`claude -p`) it doesn't keep the agent waiting.
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -393,7 +393,7 @@ The hook is `LiquidNotch.exe --agente`: the same executable, started by the agen
 | Drag a notification sideways | Throw it away |
 | Drag the timer's ring | Set the minutes |
 | Right-click it | Settings, hide, keep open, quit |
-| Open `LiquidNotch.exe` again | Open the settings |
+| Open `Island.exe` again | Open the settings |
 
 Just passing over it doesn't open it, so you can reach a bubble or an alert without the panel getting in the way.
 
@@ -415,8 +415,10 @@ Over a full-screen game, `Ctrl+Alt+N` works out of the box (*Settings → Games*
 
 ## 🚀 Install
 
-1. Download [**LiquidNotch.zip**](https://github.com/snowjug/Island/releases/latest/download/LiquidNotch.zip) and extract it somewhere permanent.
-2. Open `LiquidNotch.exe`. A short welcome page helps you set it up.
+1. Download [**Island.zip**](https://github.com/snowjug/Island/releases/latest/download/Island.zip) and **extract it** somewhere permanent. Don't run it from inside the zip.
+2. Open `Island.exe`. A short welcome page helps you set it up.
+
+Coming from LiquidNotch? Quit it first: Island takes over its settings and agent connections.
 
 > [!TIP]
 > The build isn't code-signed yet, so Windows may say *"Windows protected your PC"*. Choose **More info**, then **Run anyway**, or [build it yourself](#build).
@@ -431,7 +433,7 @@ Over a full-screen game, `Ctrl+Alt+N` works out of the box (*Settings → Games*
 
 **Updates.** The app checks this repository's releases once a day and tells you when a new version is out. *Update* in *Settings → About* downloads it, verifies the SHA-256 GitHub publishes, swaps the file and restarts. If the new version doesn't come up, the old one puts itself back.
 
-**Uninstall.** Switch off your agent connections and *Start with Windows*, quit, then delete the exe, `%LOCALAPPDATA%\LiquidNotch` and `%TEMP%\LiquidNotch`.
+**Uninstall.** Switch off your agent connections and *Start with Windows*, quit, then delete the exe, `%LOCALAPPDATA%\IslandNotch` and `%TEMP%\IslandNotch`.
 
 <a id="build"></a>
 
@@ -442,12 +444,13 @@ You need [Rust](https://rustup.rs) with the **MSVC** toolchain and the Visual St
 ```powershell
 git clone https://github.com/snowjug/Island.git
 cd Island
-cargo build --release      # target\release\liquid-notch.exe
+cargo build --release      # target\release\island.exe
 cargo test --locked        # what CI runs
 .\condividi.ps1            # the release zip, on your Desktop
+.\store.ps1                # the Microsoft Store package, in target\store
 ```
 
-If your default toolchain is GNU, use `cargo +stable-x86_64-pc-windows-msvc build --release`.
+If your default toolchain is GNU, use `cargo +stable-x86_64-pc-windows-msvc build --release`. Publishing to the Store: [docs/STORE.md](docs/STORE.md).
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -455,7 +458,7 @@ If your default toolchain is GNU, use `cargo +stable-x86_64-pc-windows-msvc buil
 
 ## 🔒 Privacy
 
-No account, no telemetry. LiquidNotch goes online for three things only:
+No account, no telemetry ([privacy policy](PRIVACY.md)). Island goes online for three things only:
 
 | Goes to | For | By default |
 |---|---|---|
@@ -470,7 +473,7 @@ No account, no telemetry. LiquidNotch goes online for three things only:
 - **Agent notes** hold which agent, folder, time, session log path and the question, and are deleted once answered. Of the log, only its size is read.
 - **T3 Code**'s database is only read.
 - **Screen text** is read by Windows; the picture is never saved or sent.
-- **Notifications** are read from a working copy of Windows' notification database in `%TEMP%\LiquidNotch`, which stays there after you quit.
+- **Notifications** are read from a temporary copy of Windows' notification database, deleted right after each read.
 - **Downloads bubble** looks only at names and sizes in your Downloads folder.
 
 ### Good to know
@@ -550,7 +553,7 @@ Tests live next to the code, plus [`tests/agenti.rs`](tests/agenti.rs), which ru
 
 ## 🙏 Credits
 
-LiquidNotch is built on other people's work:
+Island is built on other people's work:
 
 - [Inter](https://github.com/rsms/inter) by Rasmus Andersson, the typeface (SIL OFL 1.1).
 - [Phosphor Icons](https://github.com/phosphor-icons/homepage), the icons (MIT).
@@ -572,7 +575,7 @@ The same credits are in the app, under *Settings → About → Credits and licen
 
 <div align="center">
 
-<img src="docs/icon.png" alt="LiquidNotch icon" width="72">
+<img src="docs/icon.png" alt="Island icon" width="72">
 
 **See who needs you. Answer. Get back to work.**
 

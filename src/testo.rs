@@ -214,7 +214,7 @@ unsafe fn riquadra() -> Option<(Vec<u8>, u32, u32)> {
     invito(&mut scuro, p, (x0, y0));
 
     let inst = GetModuleHandleW(None).ok()?;
-    let classe = w!("LiquidNotchTesto");
+    let classe = w!("IslandNotchText");
     RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst.into(), hCursor: LoadCursorW(None, IDC_CROSS).ok()?, lpszClassName: classe, ..Default::default() });
     QUADRO.with(|c| *c.borrow_mut() = Some(Quadro { chiaro, scuro, da: None, a: (0, 0), fatto: false }));
     let fin = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, classe, &HSTRING::from(tr("Copia testo dallo schermo")), WS_POPUP, x0, y0, w, h, None, None, inst, None);

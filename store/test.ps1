@@ -1,0 +1,47 @@
+# Installs the package built by store.ps1 under a throwaway certificate and checks what only exists inside a
+# package: the startup task, the alias the agent hooks call, and where the app keeps its files.
+# Needs an elevated shell, because the certificate must be trusted machine-wide. Everything is removed after.
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path $PSScriptRoot)
+$msix = (Get-ChildItem target\store\*.msix | Select-Object -First 1).FullName
+$kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" |
+    Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+$cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=IslandNotch' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
+    -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+$trusted = $null
+try {
+    $cer = "$env:TEMP\island-test.cer"
+    Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+    $trusted = Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+    $signed = "$env:TEMP\Island-test.msix"
+    Copy-Item $msix $signed -Force
+    & $kit.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $signed
+    if ($LASTEXITCODE) { throw 'signing failed' }
+    Add-AppxPackage $signed
+
+    $pkg = Get-AppxPackage IslandNotch
+    $state = "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)\LocalState"
+    $alias = "$env:LOCALAPPDATA\Microsoft\WindowsApps\island-notch.exe"
+    if (-not (Test-Path $alias)) { throw 'the execution alias is missing' }
+    python store\test_hook.py $alias "$state\attese"
+    if ($LASTEXITCODE) { throw 'the hook does not work through the alias' }
+
+    Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Island"
+    Start-Sleep 20
+    $app = Get-Process Island -ErrorAction SilentlyContinue
+    if (-not $app) { Get-Content "$state\crash.log" -ErrorAction SilentlyContinue; throw 'the app did not stay open' }
+    Get-ChildItem $state | Select-Object Name, Length
+    if (-not (Test-Path "$state\config.json")) { throw 'settings were not written in the package folder' }
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $shot = New-Object Drawing.Bitmap $b.Width, $b.Height
+    [Drawing.Graphics]::FromImage($shot).CopyFromScreen(0, 0, 0, 0, $shot.Size)
+    $shot.Save("$PWD\target\store\running.png")
+    $app | Stop-Process -Force
+    'the package works'
+}
+finally {
+    Get-AppxPackage IslandNotch | Remove-AppxPackage
+    if ($trusted) { Remove-Item "Cert:\LocalMachine\TrustedPeople\$($trusted.Thumbprint)" -Force }
+    Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force
+}

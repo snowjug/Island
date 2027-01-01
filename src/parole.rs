@@ -87,7 +87,7 @@ fn cerca(m: &MediaInfo) -> Result<Option<String>, ()> {
     }
     let r = ureq::get("https://lrclib.net/api/search")
         .timeout(Duration::from_secs(10))
-        .set("User-Agent", concat!("LiquidNotch/", env!("CARGO_PKG_VERSION")))
+        .set("User-Agent", concat!("Island/", env!("CARGO_PKG_VERSION")))
         .query("track_name", &t)
         .query("artist_name", &a)
         .call();

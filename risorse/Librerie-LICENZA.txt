@@ -1,4 +1,4 @@
-Rust libraries compiled into LiquidNotch, with their licences.
+Rust libraries compiled into Island, with their licences.
 The program also contains the Rust standard library (MIT OR Apache-2.0), copyright The Rust Project Contributors.
 
 ----------

@@ -10,11 +10,11 @@ const DETTO: &str = r#"{"session_id":"s-1","cwd":"C:\\lavori\\città","transcrip
 
 /// Una copia del programma dentro una cartella con uno spazio e un apostrofo nel nome.
 fn programma(nome: &str) -> (PathBuf, PathBuf) {
-    let d = std::env::temp_dir().join(format!("liquidnotch-agenti-{nome}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("island-agenti-{nome}-{}", std::process::id()));
     let qui = d.join("l'app mia");
     std::fs::create_dir_all(&qui).unwrap();
-    let exe = qui.join("LiquidNotch.exe");
-    std::fs::copy(env!("CARGO_BIN_EXE_liquid-notch"), &exe).unwrap();
+    let exe = qui.join("Island.exe");
+    std::fs::copy(env!("CARGO_BIN_EXE_island"), &exe).unwrap();
     (d, exe)
 }
 
@@ -26,8 +26,10 @@ fn dillo(mut c: Command, casa: &Path, testo: &str) -> Output {
 }
 
 fn biglietti(casa: &Path) -> Vec<serde_json::Value> {
-    let d = std::fs::read_dir(casa.join("LiquidNotch").join("attese"));
-    d.into_iter().flatten().flatten().map(|f| serde_json::from_slice(&std::fs::read(f.path()).unwrap()).unwrap()).collect()
+    let d = std::fs::read_dir(casa.join("IslandNotch").join("attese"));
+    // Come il notch: solo i biglietti interi, non quelli a metà scrittura o le risposte
+    d.into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .filter_map(|p| serde_json::from_slice(&std::fs::read(p).ok()?).ok()).collect()
 }
 
 fn controlla(nome: &str, comando: impl Fn(&str, &str) -> Command) {
@@ -129,7 +131,7 @@ fn la_risposta_arriva_all_agente() {
         f
     };
     let aspetta = |f: &dyn Fn() -> bool| (0..100).any(|_| f() || { std::thread::sleep(std::time::Duration::from_millis(50)); false });
-    let attese = casa.join("LiquidNotch").join("attese");
+    let attese = casa.join("IslandNotch").join("attese");
     for (premuto, arriva) in [("si", "\"behavior\":\"allow\""), ("no", "\"behavior\":\"deny\"")] {
         let f = avvia("aspetta", "cli");
         assert!(aspetta(&|| !biglietti(&casa).is_empty()));

@@ -47,7 +47,7 @@ static CHIUSURE: Mutex<Vec<(Arc<str>, Instant, bool)>> = Mutex::new(Vec::new());
 /// Chiudere questi significa bloccare Windows (o il notch).
 const PROTETTI: &[&str] = &[
     "system", "registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "lsaiso", "svchost", "dwm", "explorer",
-    "fontdrvhost", "sihost", "memory compression", "secure system", "msmpeng", "audiodg", "liquidnotch", "liquid-notch",
+    "fontdrvhost", "sihost", "memory compression", "secure system", "msmpeng", "audiodg",
     "system interrupts", "startmenuexperiencehost", "shellexperiencehost", "ctfmon", "taskhostw", "vmmem", "vmmemwsl", "spoolsv",
 ];
 
@@ -165,7 +165,7 @@ pub fn avvia(data: SharedData) {
                     pid: g.2,
                     cpu: *m,
                     mb: g.1 as f32 / 1_048_576.0,
-                    protetto: PROTETTI.contains(&n.to_lowercase().as_str()),
+                    protetto: PROTETTI.contains(&n.to_lowercase().as_str()) || g.4.contains(&std::process::id()),
                     finestra: g.4.iter().any(|p| finestre.contains(p)),
                     fase: chiusure.iter().find(|c| c.0 == *n).map_or(Fase::Niente, |c| {
                         if !c.2 || c.1.elapsed().as_secs_f32() > 3.0 { Fase::Forza } else { Fase::Chiede }
@@ -215,10 +215,11 @@ unsafe extern "system" fn chiedi_chiusura(h: HWND, l: LPARAM) -> BOOL {
 
 /// Primo clic: chiede di chiudersi, come la X della finestra, così può salvare. Se resta aperto, il secondo lo termina.
 pub fn chiudi(nome: &str, fase: Fase) {
-    if PROTETTI.contains(&nome.to_lowercase().as_str()) {
+    let pid = di(nome);
+    // Il notch si riconosce dal numero: un altro programma può chiamarsi come lui
+    if PROTETTI.contains(&nome.to_lowercase().as_str()) || pid.contains(&std::process::id()) {
         return;
     }
-    let pid = di(nome);
     match fase {
         Fase::Chiede => {}
         Fase::Niente => {
@@ -256,14 +257,14 @@ mod tests {
     fn trova_se_stesso() {
         let v = fotografa();
         let io = v.iter().find(|p| p.pid == std::process::id()).expect("manca questo processo");
-        assert!(io.nome.to_lowercase().starts_with("liquid"), "{}", io.nome);
+        assert!(io.nome.to_lowercase().starts_with("island"), "{}", io.nome);
         assert!(io.byte > 100_000 && io.byte < 2_000_000_000, "{}", io.byte);
         assert!(v.len() > 30);
     }
 
     #[test]
     fn i_processi_di_windows_non_si_chiudono() {
-        for n in ["explorer", "DWM", "csrss", "LiquidNotch"] {
+        for n in ["explorer", "DWM", "csrss"] {
             assert!(PROTETTI.contains(&n.to_lowercase().as_str()), "{n}");
         }
         assert_eq!(senza_exe("Discord.EXE"), "Discord");
@@ -281,5 +282,8 @@ mod tests {
         let finito = f.try_wait().unwrap().is_some();
         let _ = f.kill();
         assert!(finito);
+        // Il notch non chiude se stesso: se lo facesse, la prova finirebbe qui
+        *GRUPPI.lock().unwrap() = Some([(Arc::from("island"), vec![std::process::id()])].into());
+        chiudi("island", Fase::Forza);
     }
 }

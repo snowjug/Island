@@ -1,4 +1,4 @@
-LiquidNotch uses work by other people. Thank you.
+Island uses work by other people. Thank you.
 
 In the program
 - Inter typeface, by Rasmus Andersson. SIL Open Font License 1.1. https://github.com/rsms/inter

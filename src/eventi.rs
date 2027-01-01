@@ -64,7 +64,7 @@ pub enum Tipo {
     Staccata,
     /// Batteria quasi a terra
     Scarica,
-    /// C'è una versione nuova di LiquidNotch
+    /// C'è una versione nuova di Island
     Aggiorna,
     Aggiornato,
 }
@@ -574,6 +574,14 @@ pub fn nome_da_chiave(chiave: &str) -> String {
     n.strip_prefix("Windows").filter(|s| !s.is_empty()).unwrap_or(n).to_string()
 }
 
+/// Il notch stesso non conta: Windows lo segna col percorso dell'eseguibile, o col nome del pacchetto.
+/// Il nome da solo non basta: anche un altro programma può chiamarsi Island.
+fn sono_io(app: &str) -> bool {
+    let app = app.to_lowercase();
+    let mio = std::env::current_exe().ok().map(|p| p.to_string_lossy().replace('\\', "#").to_lowercase());
+    mio.is_some_and(|m| m == app) || app.contains("islandnotch")
+}
+
 /// Chi sta usando la risorsa, come lo scrive Windows. Le voci più vecchie dell'accensione sono residui di spegnimenti bruschi.
 fn in_uso(risorsa: &str, accensione: u64) -> Option<String> {
     let base = format!("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\{risorsa}");
@@ -589,7 +597,7 @@ fn in_uso(risorsa: &str, accensione: u64) -> Option<String> {
             }
             let app = fino_a_zero(&b);
             if quando(k, &app, "LastUsedTimeStop") == Some(0) && quando(k, &app, "LastUsedTimeStart").is_some_and(|t| t > accensione) {
-                if !nome_da_chiave(&app).to_lowercase().contains("liquidnotch") {
+                if !sono_io(&app) {
                     trovato = Some(app);
                     break;
                 }

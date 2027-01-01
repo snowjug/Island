@@ -26,15 +26,15 @@ const ULTIMA: &str = "https://api.github.com/repos/snowjug/Island/releases/lates
 /// Si scarica solo da qui
 const FILE: &str = "https://github.com/snowjug/Island/releases/download/";
 const PAGINE: &str = "https://github.com/snowjug/Island/releases";
-const ZIP: &str = "LiquidNotch.zip";
-const EXE: &str = "LiquidNotch.exe";
+const ZIP: &str = "Island.zip";
+const EXE: &str = "Island.exe";
 const TROPPO: usize = 64 << 20;
 
 const OGNI: Duration = Duration::from_secs(24 * 3600);
 const RIPROVA: Duration = Duration::from_secs(3600);
 
 /// La versione nuova lo accende quando funziona: fino ad allora quella vecchia non se ne va.
-const VIA: PCWSTR = w!("Local\\LiquidNotch_Aggiornato");
+const VIA: PCWSTR = w!("Local\\IslandNotch_Updated");
 /// Quanto le si lascia per farlo
 const PAZIENZA: u32 = 45_000;
 /// Con questo riparte la versione vecchia; dopo c'è quella che non è partita
@@ -115,7 +115,7 @@ fn chiedi(url: &str) -> Result<ureq::Response, Guaio> {
     ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(20))
-        .user_agent(concat!("LiquidNotch/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Island/", env!("CARGO_PKG_VERSION")))
         .build()
         .get(url)
         .call()
@@ -388,6 +388,10 @@ fn appena_aggiornato(data: &SharedData) {
 }
 
 pub fn avvia(data: SharedData, cmd: Sender<BackendCommand>) {
+    // Dallo Store arriva un pacchetto che non si può riscrivere: le versioni nuove le porta lui
+    if crate::pacchetto::impacchettato() {
+        return;
+    }
     std::thread::spawn(move || {
         da_il_via();
         appena_aggiornato(&data);
@@ -433,7 +437,7 @@ mod tests {
     fn risposta() -> Value {
         json!({ "tag_name": "v1.2.0", "assets": [
             { "name": "altro.txt", "size": 3 },
-            { "name": ZIP, "size": 100, "digest": format!("sha256:{}", "AB".repeat(32)), "browser_download_url": format!("{FILE}v1.2.0/LiquidNotch.zip") },
+            { "name": ZIP, "size": 100, "digest": format!("sha256:{}", "AB".repeat(32)), "browser_download_url": format!("{FILE}v1.2.0/Island.zip") },
         ]})
     }
 
@@ -453,7 +457,7 @@ mod tests {
             r["assets"][1][chiave] = v;
             leggi(&r)
         };
-        assert!(cambia("browser_download_url", json!("https://example.com/LiquidNotch.zip")).is_none());
+        assert!(cambia("browser_download_url", json!("https://example.com/Island.zip")).is_none());
         assert!(cambia("digest", Value::Null).is_none());
         assert!(cambia("size", json!(TROPPO + 1)).is_none());
         assert!(cambia("name", json!("x.zip")).is_none());
@@ -471,7 +475,7 @@ mod tests {
     /// Uno zip come lo fa Compress-Archive: due file, il nome con la barra rovescia.
     fn finto_zip(exe: &[u8]) -> Vec<u8> {
         let (mut z, mut indice) = (Vec::new(), Vec::new());
-        for (nome, dati) in [(r"LiquidNotch\README.txt", &b"ciao"[..]), (r"LiquidNotch\LiquidNotch.exe", exe)] {
+        for (nome, dati) in [(r"Island\README.txt", &b"ciao"[..]), (r"Island\Island.exe", exe)] {
             let mut c = Vec::new();
             flate2::read::DeflateEncoder::new(dati, flate2::Compression::fast()).read_to_end(&mut c).unwrap();
             let da = z.len() as u32;
@@ -503,7 +507,7 @@ mod tests {
 
     #[test]
     fn scambia_e_torna_indietro() {
-        let d = std::env::temp_dir().join(format!("liquidnotch-aggiorna-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("island-aggiorna-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let exe = d.join(EXE);
         std::fs::write(&exe, "uno").unwrap();

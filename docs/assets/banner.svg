@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="500" viewBox="0 0 1280 500" role="img" aria-labelledby="t d">
-  <title id="t">LiquidNotch: your AI agents, your music and your PC in one piece of liquid glass</title>
+  <title id="t">Island: your AI agents, your music and your PC in one piece of liquid glass</title>
   <desc id="d">A glass notch at the top of the screen with a bubble for each AI agent. Claude Code asks to run a command, Allow is pressed on the notch, and the agent goes back to work.</desc>
 
   <style>
@@ -167,7 +167,7 @@
 
     <!-- title block; textLength keeps lines in place whatever font is used -->
     <text x="82" y="136" font-size="16" font-weight="700" fill="#9EC0FF" textLength="436" lengthAdjust="spacing">A LIQUID GLASS NOTCH FOR WINDOWS 11</text>
-    <text x="74" y="234" font-size="106" font-weight="800" fill="url(#word)" textLength="600" lengthAdjust="spacingAndGlyphs">LiquidNotch</text>
+    <text x="74" y="234" font-size="106" font-weight="800" fill="url(#word)" textLength="330" lengthAdjust="spacingAndGlyphs">Island</text>
     <text x="82" y="284" font-size="28" font-weight="600" fill="#F1F5F9" textLength="548" lengthAdjust="spacing">Your AI agents, your music and your PC,</text>
     <text x="82" y="320" font-size="28" fill="#94A3B8" textLength="366" lengthAdjust="spacing">in one piece of liquid glass.</text>
     <rect x="80" y="344" width="480" height="38" rx="19" fill="#141C33" stroke="#2B3754" stroke-width="1.2"/>

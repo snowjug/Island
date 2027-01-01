@@ -55,7 +55,7 @@ pub use audio::normalize_app_process_name as nome_programma;
 pub use backdrop::set_capture_exclusion;
 pub use config::primo_avvio;
 pub use tray::{
-    acquire_single_instance, create_tray_icon, restart_self, tray_add, tray_context_menu, tray_remove,
+    acquire_single_instance, restart_self, tray_add, tray_context_menu, tray_remove,
     SingleInstanceGuard,
 };
 
@@ -464,7 +464,7 @@ fn fetch_weather() -> Option<WeatherInfo> {
     );
     let resp = ureq::get(&url)
         .timeout(Duration::from_secs(7))
-        .set("User-Agent", concat!("LiquidNotch/", env!("CARGO_PKG_VERSION")))
+        .set("User-Agent", concat!("Island/", env!("CARGO_PKG_VERSION")))
         .call()
         .ok()?;
     leggi_meteo(&resp.into_json().ok()?, l.nome)
@@ -882,7 +882,9 @@ pub fn spawn_background_workers(data: SharedData) -> Sender<BackendCommand> {
                         let _ = audio_tx.send(AudioCommand::ToggleAppMute(pid));
                     }
                     BackendCommand::Notturna => {
-                        match crate::notturna::cambia() {
+                        // Dal pacchetto il registro di Windows si legge soltanto: si apre la sua pagina
+                        let fatto = if crate::pacchetto::impacchettato() { None } else { crate::notturna::cambia() };
+                        match fatto {
                             Some(si) => {
                                 if let Ok(mut g) = data.lock() {
                                     g.notturna = Some(si);

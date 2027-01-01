@@ -369,7 +369,7 @@ fn notifications_dir() -> Option<PathBuf> {
 }
 
 fn snapshot_dir() -> PathBuf {
-    std::env::temp_dir().join("LiquidNotch").join("wpn")
+    std::env::temp_dir().join(crate::pacchetto::CARTELLA).join("wpn")
 }
 
 fn mtime_key(dir: &PathBuf) -> (u64, Option<SystemTime>, u64, Option<SystemTime>) {
@@ -423,6 +423,15 @@ fn take_snapshot(src: &PathBuf) -> Option<String> {
     Some(dst.join("wpndatabase.db").to_string_lossy().into_owned())
 }
 
+/// Si legge da una copia, che serve solo il tempo di leggerla: dentro ci sono i messaggi.
+fn leggi_notifiche(sql: &Sqlite, dir: &PathBuf) -> Option<Vec<RawNotification>> {
+    let righe = take_snapshot(dir).and_then(|p| sql.query_notifications(&p));
+    for f in ["wpndatabase.db", "wpndatabase.db-wal", "wpndatabase.db-shm"] {
+        let _ = std::fs::remove_file(snapshot_dir().join(f));
+    }
+    righe
+}
+
 /// Blocks on ReadDirectoryChangesW and nudges the worker (debounced by the worker).
 fn spawn_watcher(dir: PathBuf, tx: Sender<NotifCommand>) {
     thread::spawn(move || unsafe {
@@ -468,7 +477,7 @@ fn spawn_watcher(dir: PathBuf, tx: Sender<NotifCommand>) {
 /// Le ultime notifiche vere, per provarne l'aspetto nel banco.
 #[cfg(feature = "banco")]
 pub fn ultime() -> Vec<NotificationItem> {
-    let v = notifications_dir().and_then(|d| take_snapshot(&d)).and_then(|p| Sqlite::load()?.query_notifications(&p));
+    let v = notifications_dir().and_then(|d| leggi_notifiche(&Sqlite::load()?, &d));
     v.unwrap_or_default().iter().map(|r| build_item(r, false)).collect()
 }
 
@@ -546,32 +555,30 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
             if need_refresh {
                 let key = mtime_key(&dir);
                 if force || key != last_key || last_refresh.elapsed() > Duration::from_secs(30) {
-                    if let Some(path) = take_snapshot(&dir) {
-                        if let Some(rows) = sql.query_notifications(&path) {
-                            last_key = key;
-                            last_refresh = Instant::now();
-                            let live_ids: HashSet<u64> = rows.iter().map(|r| r.id).collect();
-                            // Drop items Windows removed from the Action Center
-                            items.retain(|i| live_ids.contains(&i.id));
-                            for raw in rows.iter().rev() {
-                                if hidden.contains(&raw.id) || items.iter().any(|i| i.id == raw.id) {
-                                    continue;
-                                }
-                                let is_new = baseline_done && !seen.contains(&raw.id);
-                                seen.insert(raw.id);
-                                if is_new {
-                                    latest_seq = latest_seq.wrapping_add(1);
-                                }
-                                items.push(build_item(raw, !is_new));
+                    if let Some(rows) = leggi_notifiche(&sql, &dir) {
+                        last_key = key;
+                        last_refresh = Instant::now();
+                        let live_ids: HashSet<u64> = rows.iter().map(|r| r.id).collect();
+                        // Drop items Windows removed from the Action Center
+                        items.retain(|i| live_ids.contains(&i.id));
+                        for raw in rows.iter().rev() {
+                            if hidden.contains(&raw.id) || items.iter().any(|i| i.id == raw.id) {
+                                continue;
                             }
-                            for raw in &rows {
-                                seen.insert(raw.id);
+                            let is_new = baseline_done && !seen.contains(&raw.id);
+                            seen.insert(raw.id);
+                            if is_new {
+                                latest_seq = latest_seq.wrapping_add(1);
                             }
-                            items.sort_by(|a, b| b.arrival_unix.cmp(&a.arrival_unix).then(b.id.cmp(&a.id)));
-                            items.truncate(MAX_ITEMS);
-                            baseline_done = true;
-                            publish_only = true;
+                            items.push(build_item(raw, !is_new));
                         }
+                        for raw in &rows {
+                            seen.insert(raw.id);
+                        }
+                        items.sort_by(|a, b| b.arrival_unix.cmp(&a.arrival_unix).then(b.id.cmp(&a.id)));
+                        items.truncate(MAX_ITEMS);
+                        baseline_done = true;
+                        publish_only = true;
                     }
                 }
             }
@@ -641,12 +648,13 @@ mod tests {
     fn live_database_smoke_check() {
         let Some(dir) = notifications_dir() else { return };
         let Some(sql) = Sqlite::load() else { return };
-        if let Some(path) = take_snapshot(&dir) {
-            let rows = sql.query_notifications(&path).expect("query should succeed on live snapshot");
+        if dir.join("wpndatabase.db").exists() {
+            let rows = leggi_notifiche(&sql, &dir).expect("query should succeed on live snapshot");
             for r in rows.iter().take(3) {
                 let item = build_item(r, true);
                 assert!(!item.app_name.is_empty());
             }
+            assert!(!snapshot_dir().join("wpndatabase.db").exists(), "la copia coi messaggi resta in giro");
         }
     }
 }

@@ -24,6 +24,7 @@ mod loghi;
 mod luogo;
 mod monitors;
 mod notturna;
+mod pacchetto;
 mod pannelli;
 mod parole;
 mod pile;
@@ -2693,8 +2694,7 @@ unsafe fn wnd_proc_inner(
 
 fn install_panic_logger() {
     std::panic::set_hook(Box::new(|info| {
-        if let Ok(local) = std::env::var("LOCALAPPDATA") {
-            let dir = std::path::PathBuf::from(local).join("LiquidNotch");
+        if let Some(dir) = pacchetto::dati() {
             let _ = std::fs::create_dir_all(&dir);
             let path = dir.join("crash.log");
             let msg = format!("{}\n", info);
@@ -2728,7 +2728,7 @@ fn main() {
                 Some(g) => g,
                 None => {
                     // È già aperto: chi lo rilancia di solito cerca le impostazioni
-                    if let Ok(h) = FindWindowW(w!("LiquidNotchV2WindowClass"), None) {
+                    if let Ok(h) = FindWindowW(w!("IslandNotchWindowClass"), None) {
                         let _ = AllowSetForegroundWindow(u32::MAX);
                         let _ = PostMessageW(h, WM_FINESTRA, WPARAM(0), LPARAM(0));
                     }
@@ -2741,7 +2741,7 @@ fn main() {
         WM_TASKBAR_CREATED.store(tb_msg, Ordering::Relaxed);
 
         let hinst: HINSTANCE = GetModuleHandleW(None).unwrap().into();
-        let class_name: PCWSTR = w!("LiquidNotchV2WindowClass");
+        let class_name: PCWSTR = w!("IslandNotchWindowClass");
 
         let wc = WNDCLASSW {
             style: CS_HREDRAW | CS_VREDRAW,
@@ -2759,7 +2759,7 @@ fn main() {
         let hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class_name,
-            w!("LiquidNotch"),
+            w!("Island"),
             WS_POPUP | WS_VISIBLE,
             0,
             0,
@@ -2770,12 +2770,12 @@ fn main() {
             hinst,
             None,
         )
-        .expect("Failed to create LiquidNotch window");
+        .expect("Failed to create Island window");
         // Quasi trasparente: non si vede ma riceve il mouse
         let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 1, LWA_ALPHA);
         COMANDI.store(hwnd.0 as isize, Ordering::Relaxed);
 
-        let classe_vista = w!("LiquidNotchVista");
+        let classe_vista = w!("IslandNotchView");
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(proc_vista),
             hInstance: hinst,
@@ -2785,7 +2785,7 @@ fn main() {
         let vetro = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             classe_vista,
-            w!("LiquidNotch"),
+            w!("Island"),
             WS_POPUP | WS_VISIBLE,
             0,
             0,
