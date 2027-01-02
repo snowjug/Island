@@ -9,6 +9,8 @@ fn main() {
         .set("ProductName", "Island")
         .set("FileDescription", "Island")
         .set("OriginalFilename", "Island.exe")
+        .set("CompanyName", "Atharv Shukla")
+        .set("LegalCopyright", "Copyright (c) 2026 Heska99, 2027 Atharv Shukla. MIT License.")
         .compile()
         .expect("risorse dell'exe");
 }

@@ -6,7 +6,6 @@ INSTALL
 2. Open Island.exe. A short welcome page helps you set it up.
 3. If Windows says "Windows protected your PC", choose "More info" and then "Run anyway".
    It happens because the program has no paid digital signature.
-Had LiquidNotch? Quit it first: Island takes over its settings and agent connections.
 
 UPDATE
 When a new version is out the notch tells you: open Settings, About, and press Update.
@@ -37,7 +36,6 @@ INSTALLARE
 2. Apri Island.exe: una pagina di benvenuto ti aiuta a regolarlo.
 3. Se Windows dice "PC protetto da Windows", premi "Ulteriori informazioni" e poi
    "Esegui comunque": succede perché il programma non ha una firma digitale a pagamento.
-Avevi LiquidNotch? Prima chiudilo: Island ne riprende impostazioni e agenti collegati.
 
 AGGIORNARE
 Quando esce una versione nuova te lo dice il notch: apri Impostazioni, Informazioni, e premi Aggiorna.

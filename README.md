@@ -181,7 +181,7 @@ Point at a bubble to see which chat it is and for how long; click it to go there
 The **working**, **done** and **error** states come from T3 Code. Agents in a plain terminal show up when they need you.
 
 > [!IMPORTANT]
-> Terminal agents start **off** (except Antigravity). Switch them on in *Settings → Alerts → Agents in the terminal*. Island then adds a hook to that agent's own configuration, keeps a `.before-island` copy of an existing settings file before editing it, and removes the hook when you switch it off. A file it can't read is left alone. Connections made by LiquidNotch move over on their own. Agents running inside WSL can't be connected.
+> Terminal agents start **off** (except Antigravity). Switch them on in *Settings → Alerts → Agents in the terminal*. Island then adds a hook to that agent's own configuration, keeps a `.before-island` copy of an existing settings file before editing it, and removes the hook when you switch it off. A file it can't read is left alone. Agents running inside WSL can't be connected.
 
 <details>
 <summary><b>Agent-specific details</b></summary>
@@ -420,8 +420,6 @@ Over a full-screen game, `Ctrl+Alt+N` works out of the box (*Settings → Games*
 1. Download [**Island.zip**](https://github.com/snowjug/Island/releases/latest/download/Island.zip) and **extract it** somewhere permanent. Don't run it from inside the zip.
 2. Open `Island.exe`. A short welcome page helps you set it up.
 
-Coming from LiquidNotch? Quit it first: Island takes over its settings and agent connections.
-
 > [!TIP]
 > The build isn't code-signed yet, so Windows may say *"Windows protected your PC"*. Choose **More info**, then **Run anyway**, or [build it yourself](#build). A work PC may block unsigned apps altogether: that's your organisation's rule, so ask IT rather than working around it.
 
@@ -583,7 +581,7 @@ The same credits are in the app, under *Settings → About → Credits and licen
 
 **See who needs you. Answer. Get back to work.**
 
-<sub>Island · MIT · Originally Awesome </sub>
+<sub>Island by Atharv Shukla · MIT · Originally Awesome </sub>
 
 <br>
 
