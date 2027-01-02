@@ -423,7 +423,7 @@ Over a full-screen game, `Ctrl+Alt+N` works out of the box (*Settings → Games*
 Coming from LiquidNotch? Quit it first: Island takes over its settings and agent connections.
 
 > [!TIP]
-> The build isn't code-signed yet, so Windows may say *"Windows protected your PC"*. Choose **More info**, then **Run anyway**, or [build it yourself](#build).
+> The build isn't code-signed yet, so Windows may say *"Windows protected your PC"*. Choose **More info**, then **Run anyway**, or [build it yourself](#build). A work PC may block unsigned apps altogether: that's your organisation's rule, so ask IT rather than working around it.
 
 **Requirements:** 64-bit Windows 11, the only version it has been tested on. No installer, runtime or admin rights.
 
