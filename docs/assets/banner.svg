@@ -94,6 +94,27 @@
       <stop offset="0.5" stop-color="#9EC0FF"/>
       <stop offset="1" stop-color="#9EC0FF" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="iconSea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232A52"/>
+      <stop offset="1" stop-color="#090B18"/>
+    </linearGradient>
+    <linearGradient id="iconGlass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34407A"/>
+      <stop offset="1" stop-color="#151B3A"/>
+    </linearGradient>
+    <linearGradient id="iconRim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E3ECFF"/>
+      <stop offset="0.5" stop-color="#9EC0FF"/>
+      <stop offset="1" stop-color="#C6B2FF"/>
+    </linearGradient>
+    <radialGradient id="iconGlow">
+      <stop offset="0" stop-color="#8CE0BA" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8CE0BA" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="iconSky" cx="0.5" cy="0.18" r="0.6">
+      <stop offset="0" stop-color="#9EC0FF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#9EC0FF" stop-opacity="0"/>
+    </radialGradient>
     <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1.2" fill="#FFFFFF" fill-opacity="0.05"/>
     </pattern>
@@ -167,7 +188,23 @@
 
     <!-- title block; textLength keeps lines in place whatever font is used -->
     <text x="82" y="136" font-size="16" font-weight="700" fill="#9EC0FF" textLength="436" lengthAdjust="spacing">A LIQUID GLASS NOTCH FOR WINDOWS 11</text>
-    <text x="74" y="234" font-size="106" font-weight="800" fill="url(#word)" textLength="330" lengthAdjust="spacingAndGlyphs">Island</text>
+
+    <!-- the app icon, as in risorse/icona.svg -->
+    <g transform="translate(80 148) scale(0.09375)">
+      <rect width="1024" height="1024" rx="228" fill="url(#iconSea)"/>
+      <rect width="1024" height="1024" rx="228" fill="url(#iconSky)" stroke="url(#iconRim)" stroke-width="12" stroke-opacity="0.55"/>
+      <rect x="176" y="276" width="672" height="252" rx="126" fill="url(#iconGlass)" stroke="url(#iconRim)" stroke-width="28"/>
+      <rect x="236" y="304" width="552" height="10" rx="5" fill="#FFFFFF" opacity="0.35"/>
+      <circle cx="310" cy="402" r="96" fill="url(#iconGlow)"/>
+      <circle cx="310" cy="402" r="50" fill="#8CE0BA"/>
+      <rect x="426" y="376" width="318" height="52" rx="26" fill="#F1F5F9" opacity="0.9"/>
+      <g fill="none" stroke="#9EC0FF" stroke-width="34" stroke-linecap="round">
+        <path d="M220 634 C340 704 684 704 804 634" opacity="0.8"/>
+        <path d="M312 740 C396 786 628 786 712 740" opacity="0.46"/>
+        <path d="M412 838 C468 858 556 858 612 838" opacity="0.24"/>
+      </g>
+    </g>
+    <text x="196" y="234" font-size="106" font-weight="800" fill="url(#word)" textLength="330" lengthAdjust="spacingAndGlyphs">Island</text>
     <text x="82" y="284" font-size="28" font-weight="600" fill="#F1F5F9" textLength="548" lengthAdjust="spacing">Your AI agents, your music and your PC,</text>
     <text x="82" y="320" font-size="28" fill="#94A3B8" textLength="366" lengthAdjust="spacing">in one piece of liquid glass.</text>
     <rect x="80" y="344" width="480" height="38" rx="19" fill="#141C33" stroke="#2B3754" stroke-width="1.2"/>

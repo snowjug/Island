@@ -12,6 +12,7 @@ mod banco;
 mod batteria;
 mod caratteri;
 mod casa;
+mod copilot;
 mod eventi;
 mod finestra;
 mod finestre;
@@ -39,6 +40,7 @@ mod t3;
 mod testo;
 mod theme;
 mod voci;
+mod vlc;
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -2230,49 +2232,15 @@ unsafe fn wnd_proc_inner(
             let event = (lparam.0 & 0xFFFF) as u32;
             if event == WM_RBUTTONUP {
                 show_tray_menu_and_handle(hwnd);
-            } else if event == WM_LBUTTONDOWN {
-                let mut need_unhide: Option<bool> = None; // Some(exclude_from_capture)
-                UI.with(|cell| {
-                    if let Ok(mut guard) = cell.try_borrow_mut() {
-                        if let Some(ui) = guard.as_mut() {
-                            let was_hidden = ui.user_hidden;
-                            ui.user_hidden = false;
-                            let exclude = ui
-                                .data
-                                .lock()
-                                .map(|g| !g.config.capturable)
-                                .unwrap_or(true);
-                            if was_hidden {
-                                need_unhide = Some(exclude);
-                            }
-                            let next_pin = ui
-                                .data
-                                .lock()
-                                .map(|g| !g.config.pinned)
-                                .unwrap_or(true);
-                            if let Ok(mut g) = ui.data.lock() {
-                                g.config.pinned = next_pin;
-                            }
-                            let _ = ui.cmd_tx.send(BackendCommand::SetPinned(next_pin));
-                            if !was_hidden {
-                                ui.ensure_anim_timer();
-                                ui.tick_and_present();
-                            }
-                        }
-                    }
+            } else if event == WM_LBUTTONUP {
+                // Un clic sull'icona: il notch nascosto torna, altrimenti si aprono le impostazioni
+                let op = UI.with(|cell| {
+                    cell.try_borrow_mut().ok().and_then(|mut g| {
+                        g.as_mut().map(|ui| ui.handle_tray_event(if ui.user_hidden { TrayMenuEvent::ToggleVisible } else { TrayMenuEvent::Impostazioni }))
+                    })
                 });
-                if let Some(exclude) = need_unhide {
-                    set_window_visible_safe(hwnd, true, exclude, true);
-                    UI.with(|cell| {
-                        if let Ok(mut guard) = cell.try_borrow_mut() {
-                            if let Some(ui) = guard.as_mut() {
-                                ui.sync_backdrop_active();
-                                let _ = ui.cmd_tx.send(BackendCommand::RefreshBackdrop);
-                                ui.ensure_anim_timer();
-                                ui.tick_and_present();
-                            }
-                        }
-                    });
+                if let Some(op) = op {
+                    run_deferred_window_op(hwnd, op);
                 }
             }
             LRESULT(0)

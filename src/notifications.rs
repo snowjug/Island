@@ -491,10 +491,11 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
         let Some(sql) = Sqlite::load() else {
             return;
         };
-        let mut seen: HashSet<u64> = HashSet::new();
-        let mut hidden: HashSet<u64> = HashSet::new();
+        // L'ora di arrivo della più recente vista, None finché non si è letto niente
+        let mut massimo: Option<i64> = None;
+        let file_tolte = crate::pacchetto::dati().map(|d| d.join("tolte.json"));
+        let mut tolte = file_tolte.as_deref().map(leggi_tolte).unwrap_or_default();
         let mut items: Vec<NotificationItem> = Vec::new();
-        let mut baseline_done = false;
         let mut latest_seq: u64 = 0;
         let mut last_key = (u64::MAX, None, 0u64, None);
         let mut last_refresh = crate::fa(Duration::from_secs(10));
@@ -513,6 +514,7 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
                     while let Ok(more) = rx.try_recv() {
                         cmds.push(more);
                     }
+                    let prima = tolte.len();
                     for c in cmds {
                         match c {
                             NotifCommand::Refresh => {
@@ -520,14 +522,12 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
                                 force = true;
                             }
                             NotifCommand::Dismiss(id) => {
-                                hidden.insert(id);
+                                tolte.extend(items.iter().filter(|i| i.id == id).map(|i| (i.id, i.arrival_unix)));
                                 items.retain(|i| i.id != id);
                                 publish_only = true;
                             }
                             NotifCommand::ClearAll => {
-                                for i in &items {
-                                    hidden.insert(i.id);
-                                }
+                                tolte.extend(items.iter().map(|i| (i.id, i.arrival_unix)));
                                 items.clear();
                                 publish_only = true;
                             }
@@ -537,6 +537,11 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
                                 }
                                 publish_only = true;
                             }
+                        }
+                    }
+                    if tolte.len() != prima {
+                        if let Some(f) = &file_tolte {
+                            salva_tolte(f, &tolte);
                         }
                     }
                 }
@@ -555,29 +560,11 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
             if need_refresh {
                 let key = mtime_key(&dir);
                 if force || key != last_key || last_refresh.elapsed() > Duration::from_secs(30) {
+                    // Anche quando va male: altrimenti si riproverebbe ogni 80 millisecondi
+                    last_refresh = Instant::now();
                     if let Some(rows) = leggi_notifiche(&sql, &dir) {
                         last_key = key;
-                        last_refresh = Instant::now();
-                        let live_ids: HashSet<u64> = rows.iter().map(|r| r.id).collect();
-                        // Drop items Windows removed from the Action Center
-                        items.retain(|i| live_ids.contains(&i.id));
-                        for raw in rows.iter().rev() {
-                            if hidden.contains(&raw.id) || items.iter().any(|i| i.id == raw.id) {
-                                continue;
-                            }
-                            let is_new = baseline_done && !seen.contains(&raw.id);
-                            seen.insert(raw.id);
-                            if is_new {
-                                latest_seq = latest_seq.wrapping_add(1);
-                            }
-                            items.push(build_item(raw, !is_new));
-                        }
-                        for raw in &rows {
-                            seen.insert(raw.id);
-                        }
-                        items.sort_by(|a, b| b.arrival_unix.cmp(&a.arrival_unix).then(b.id.cmp(&a.id)));
-                        items.truncate(MAX_ITEMS);
-                        baseline_done = true;
+                        latest_seq = latest_seq.wrapping_add(aggiorna_elenco(&mut items, &rows, &tolte, &mut massimo));
                         publish_only = true;
                     }
                 }
@@ -585,7 +572,7 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
 
             if publish_only {
                 if let Ok(mut g) = data.lock() {
-                    g.notifications.available = baseline_done;
+                    g.notifications.available = massimo.is_some();
                     g.notifications.latest_seq = latest_seq;
                     g.notifications.unread_count = items.iter().filter(|i| !i.read).count() as u32;
                     g.notifications.items = items.clone();
@@ -593,6 +580,43 @@ pub fn spawn_notification_worker(data: SharedData, tx: Sender<NotifCommand>, rx:
             }
         }
     });
+}
+
+/// Mette nell'elenco quello che c'è adesso e dice quante sono appena arrivate. Nuova è solo una arrivata dopo tutte
+/// quelle viste: una vecchia che rientra tra le ultime 50, perché ne sono state tolte altre, non lo è.
+fn aggiorna_elenco(items: &mut Vec<NotificationItem>, rows: &[RawNotification], tolte: &HashSet<(u64, i64)>, massimo: &mut Option<i64>) -> u64 {
+    let prima = *massimo;
+    *massimo = Some(rows.iter().map(|r| r.arrival_filetime).fold(prima.unwrap_or(0), i64::max));
+    // Quelle che Windows ha tolto dal centro notifiche
+    items.retain(|i| rows.iter().any(|r| r.id == i.id));
+    let mut nuove = 0;
+    for raw in rows.iter().rev() {
+        if items.iter().any(|i| i.id == raw.id) || tolte.contains(&(raw.id, filetime_to_local_hhmm_unix(raw.arrival_filetime).1)) {
+            continue;
+        }
+        let nuova = prima.is_some_and(|m| raw.arrival_filetime > m);
+        nuove += u64::from(nuova);
+        items.push(build_item(raw, !nuova));
+    }
+    items.sort_by(|a, b| b.arrival_unix.cmp(&a.arrival_unix).then(b.id.cmp(&a.id)));
+    items.truncate(MAX_ITEMS);
+    nuove
+}
+
+/// Le notifiche tolte dal notch restano tolte al prossimo avvio: Windows le tiene ancora. Bastano numero e ora.
+fn leggi_tolte(f: &std::path::Path) -> HashSet<(u64, i64)> {
+    std::fs::read(f).ok().and_then(|b| serde_json::from_slice::<Vec<(u64, i64)>>(&b).ok()).unwrap_or_default().into_iter().collect()
+}
+
+fn salva_tolte(f: &std::path::Path, tolte: &HashSet<(u64, i64)>) {
+    let mut v: Vec<&(u64, i64)> = tolte.iter().collect();
+    // Di quelle vecchie Windows non si ricorda più
+    v.sort_by_key(|x| std::cmp::Reverse(x.1));
+    v.truncate(500);
+    let tmp = f.with_extension("json.tmp");
+    if serde_json::to_vec(&v).is_ok_and(|b| std::fs::write(&tmp, b).is_ok()) {
+        let _ = std::fs::rename(&tmp, f);
+    }
 }
 
 #[cfg(test)]
@@ -642,6 +666,30 @@ mod tests {
     fn truncates_with_ellipsis() {
         assert_eq!(truncate_chars("abcdef", 4), "abc…");
         assert_eq!(truncate_chars("abc", 4), "abc");
+    }
+
+    #[test]
+    fn una_vecchia_che_rientra_non_e_nuova() {
+        let n = |id, quando| RawNotification { id, arrival_filetime: quando, primary_id: String::new(), payload: String::new() };
+        let ft = |s: i64| 134_000_000_000_000_000 + s * 10_000_000;
+        let (mut items, mut massimo) = (Vec::new(), None);
+        let mut tolte = HashSet::new();
+        let passa = |items: &mut Vec<NotificationItem>, tolte: &HashSet<(u64, i64)>, massimo: &mut Option<i64>, rows: &[RawNotification]| {
+            (aggiorna_elenco(items, rows, tolte, massimo), items.iter().map(|i| i.id).collect::<Vec<_>>())
+        };
+        // Quelle che c'erano all'avvio non sono nuove
+        assert_eq!(passa(&mut items, &tolte, &mut massimo, &[n(3, ft(30)), n(2, ft(20))]), (0, vec![3, 2]));
+        // Tolta la più recente, ne rientra una più vecchia
+        tolte.extend(items.iter().filter(|i| i.id == 3).map(|i| (i.id, i.arrival_unix)));
+        items.retain(|i| i.id != 3);
+        assert_eq!(passa(&mut items, &tolte, &mut massimo, &[n(2, ft(20)), n(1, ft(10))]), (0, vec![2, 1]));
+        assert_eq!(passa(&mut items, &tolte, &mut massimo, &[n(4, ft(40)), n(3, ft(30)), n(2, ft(20))]), (1, vec![4, 2]));
+        // Anche dopo un riavvio quella tolta resta tolta, ma un numero riusato no
+        let f = std::env::temp_dir().join(format!("island-tolte-{}.json", std::process::id()));
+        salva_tolte(&f, &tolte);
+        assert_eq!(leggi_tolte(&f), tolte);
+        std::fs::remove_file(&f).unwrap();
+        assert_eq!(passa(&mut Vec::new(), &tolte, &mut None, &[n(3, ft(30)), n(3, ft(90))]).1, [3]);
     }
 
     #[test]

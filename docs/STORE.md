@@ -34,7 +34,7 @@ The Store signs the package, so installs show no SmartScreen warning. Individual
 >
 > • A bubble for each AI coding agent (Claude Code, Codex, Gemini CLI, Copilot CLI and more): working, done, or
 > waiting for you.
-> • Allow or Deny what Claude Code wants to do, right from the notch, after reading all of it.
+> • Allow or Deny what Claude Code, Codex or Copilot CLI wants to do, right from the notch, after reading all of it.
 > • Music and lyrics, volume and per-app mixer, system temperatures, notifications, clipboard, timer, and copying text
 > from anything on screen.
 >

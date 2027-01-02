@@ -4,8 +4,9 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use windows::core::PCWSTR;
 use windows::Win32::Devices::Display::{
     DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
-    DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_DEVICE_INFO_HEADER, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
-    DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
+    DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_DEVICE_INFO_HEADER, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED,
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED,
+    DISPLAYCONFIG_SOURCE_DEVICE_NAME, DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
 };
 use windows::Win32::Foundation::{BOOL, LPARAM, POINT, RECT, TRUE};
 use windows::Win32::Graphics::Gdi::{
@@ -43,8 +44,8 @@ fn largo(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-/// Per ogni sorgente: nome del modello e identificativo.
-fn nomi() -> Vec<(String, String, String)> {
+/// Per ogni sorgente: nome del modello, identificativo, e se è lo schermo del portatile.
+fn nomi() -> Vec<(String, String, String, bool)> {
     unsafe {
         let (mut np, mut nm) = (0, 0);
         if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut np, &mut nm).is_err() {
@@ -70,9 +71,23 @@ fn nomi() -> Vec<(String, String, String)> {
                 ..Default::default()
             };
             let ok = DisplayConfigGetDeviceInfo(&mut s.header) == 0 && DisplayConfigGetDeviceInfo(&mut t.header) == 0;
-            ok.then(|| (testo(&s.viewGdiDeviceName), testo(&t.monitorFriendlyDeviceName), testo(&t.monitorDevicePath)))
+            let interno = [
+                DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS,
+                DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED,
+            ].contains(&t.outputTechnology);
+            ok.then(|| (testo(&s.viewGdiDeviceName), testo(&t.monitorFriendlyDeviceName), testo(&t.monitorDevicePath), interno))
         }).collect()
     }
+}
+
+/// Lo schermo del notch è quello del portatile?
+pub fn interno() -> bool {
+    let mut i = MONITORINFOEXW { monitorInfo: MONITORINFO { cbSize: std::mem::size_of::<MONITORINFOEXW>() as u32, ..Default::default() }, ..Default::default() };
+    if !unsafe { GetMonitorInfoW(attuale(), &mut i as *mut _ as *mut MONITORINFO) }.as_bool() {
+        return false;
+    }
+    let sorgente = testo(&i.szDevice);
+    nomi().iter().any(|n| n.0 == sorgente && n.3)
 }
 
 /// Il principale per primo, poi gli altri da sinistra a destra.
@@ -92,7 +107,7 @@ pub fn tutti() -> Vec<Schermo> {
     unsafe {
         let _ = EnumDisplayMonitors(None, None, Some(uno), LPARAM(&mut v as *mut _ as isize));
     }
-    for (sorgente, nome, id) in nomi() {
+    for (sorgente, nome, id, _) in nomi() {
         if let Some(s) = v.iter_mut().find(|s| s.sorgente == sorgente) {
             s.nome = nome;
             if !id.is_empty() {

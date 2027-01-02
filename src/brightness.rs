@@ -2,10 +2,15 @@ use std::sync::mpsc::Receiver;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use windows::core::w;
 use windows::Win32::Devices::Display::{
     DestroyPhysicalMonitors, GetMonitorBrightness, GetNumberOfPhysicalMonitorsFromHMONITOR,
     GetPhysicalMonitorsFromHMONITOR, SetMonitorBrightness, PHYSICAL_MONITOR,
 };
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+use windows::Win32::System::IO::DeviceIoControl;
 
 use crate::state::SharedData;
 
@@ -13,6 +18,101 @@ use crate::state::SharedData;
 pub enum BrightnessCommand {
     Set(f32),
     Adjust(f32),
+}
+
+/// Chi regola la luce dello schermo del notch: il monitor stesso (DDC/CI) o, sul portatile, il driver video.
+enum Luce {
+    Monitor(DdcMonitor),
+    Portatile(Pannello),
+}
+
+impl Luce {
+    fn apri() -> Option<(Self, f32)> {
+        if crate::schermi::interno() {
+            if let Some((p, livello)) = Pannello::apri().and_then(|p| p.leggi().map(|l| (p, l))) {
+                return Some((Self::Portatile(p), livello));
+            }
+        }
+        DdcMonitor::apri().map(|(m, l)| (Self::Monitor(m), l))
+    }
+
+    fn read_level(&mut self) -> Option<f32> {
+        match self {
+            Self::Monitor(m) => m.read_level(),
+            Self::Portatile(p) => p.leggi(),
+        }
+    }
+
+    fn write_level(&self, level: f32) -> bool {
+        match self {
+            Self::Monitor(m) => m.write_level(level),
+            Self::Portatile(p) => p.scrivi(level),
+        }
+    }
+}
+
+/// IOCTL_VIDEO_QUERY_SUPPORTED_BRIGHTNESS, _QUERY_DISPLAY_BRIGHTNESS e _SET_DISPLAY_BRIGHTNESS
+const LIVELLI: u32 = 0x0023_0494;
+const LEGGI: u32 = 0x0023_0498;
+const SCRIVI: u32 = 0x0023_049C;
+
+/// Lo schermo del portatile non parla DDC/CI: la sua luce, in percentuale, la regola il driver video.
+struct Pannello {
+    h: HANDLE,
+    livelli: Vec<u8>,
+}
+
+/// 1 attaccato alla corrente, 2 a batteria: come DISPLAYPOLICY_AC e DISPLAYPOLICY_DC.
+fn alimentazione() -> u8 {
+    let mut s = SYSTEM_POWER_STATUS::default();
+    let _ = unsafe { GetSystemPowerStatus(&mut s) };
+    if s.ACLineStatus == 0 { 2 } else { 1 }
+}
+
+/// Il livello che il pannello accetta più vicino a quello voluto.
+fn vicino(livelli: &[u8], voluto: f32) -> u8 {
+    let v = (voluto.clamp(0.0, 1.0) * 100.0).round() as u8;
+    livelli.iter().copied().min_by_key(|l| l.abs_diff(v)).unwrap_or(v)
+}
+
+impl Pannello {
+    fn apri() -> Option<Self> {
+        let h = unsafe {
+            CreateFileW(w!(r"\\.\LCD"), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None)
+        }.ok()?;
+        let mut p = Self { h, livelli: Vec::new() };
+        let mut b = [0u8; 256];
+        let n = p.chiedi(LIVELLI, &[], &mut b)?;
+        p.livelli = b[..n].to_vec();
+        Some(p)
+    }
+
+    fn chiedi(&self, cosa: u32, dentro: &[u8], fuori: &mut [u8]) -> Option<usize> {
+        let mut n = 0;
+        unsafe {
+            DeviceIoControl(self.h, cosa, Some(dentro.as_ptr().cast()), dentro.len() as u32, Some(fuori.as_mut_ptr().cast()), fuori.len() as u32, Some(&mut n), None)
+        }.ok()?;
+        Some((n as usize).min(fuori.len()))
+    }
+
+    /// Quello della corrente o quello della batteria, secondo come si sta andando.
+    fn leggi(&self) -> Option<f32> {
+        let mut b = [0u8; 3];
+        (self.chiedi(LEGGI, &[], &mut b)? == 3).then(|| (b[alimentazione() as usize].min(100)) as f32 / 100.0)
+    }
+
+    fn scrivi(&self, level: f32) -> bool {
+        let v = vicino(&self.livelli, level);
+        self.chiedi(SCRIVI, &[alimentazione(), v, v], &mut []).is_some()
+    }
+}
+
+impl Drop for Pannello {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseHandle(self.h);
+        }
+    }
 }
 
 struct DdcMonitor {
@@ -105,7 +205,7 @@ pub fn denormalize_brightness(level: f32, min: u32, max: u32) -> u32 {
 
 pub fn spawn_brightness_worker(data: SharedData, rx: Receiver<BrightnessCommand>) {
     thread::spawn(move || {
-        let mut ddc: Option<DdcMonitor> = None;
+        let mut luce: Option<Luce> = None;
         let mut current_level: f32 = 0.5;
         let mut pending_target: Option<f32> = None;
         let mut last_write = crate::fa(Duration::from_secs(1));
@@ -116,7 +216,7 @@ pub fn spawn_brightness_worker(data: SharedData, rx: Receiver<BrightnessCommand>
         loop {
             // Con la barra tolta il monitor non si interroga proprio: certi rallentano a ogni domanda
             if !data.lock().is_ok_and(|g| g.config.luminosita) {
-                ddc = None;
+                luce = None;
                 pending_target = None;
                 last_sync = crate::fa(Duration::from_secs(20));
                 match rx.recv_timeout(Duration::from_secs(1)) {
@@ -128,7 +228,7 @@ pub fn spawn_brightness_worker(data: SharedData, rx: Receiver<BrightnessCommand>
             let qui = crate::schermi::attuale();
             if qui != schermo {
                 schermo = qui;
-                (ddc, pending_target) = (None, None);
+                (luce, pending_target) = (None, None);
                 (last_sync, last_open_try) = (crate::fa(Duration::from_secs(20)), crate::fa(Duration::from_secs(30)));
                 if let Ok(mut g) = data.lock() {
                     g.brightness.available = false;
@@ -137,7 +237,7 @@ pub fn spawn_brightness_worker(data: SharedData, rx: Receiver<BrightnessCommand>
             // Short wait when a debounced hardware write is pending, long quiet wait at rest (~0% CPU)
             let wait = if pending_target.is_some() {
                 Duration::from_millis(20)
-            } else if ddc.is_none() && last_sync.elapsed() >= Duration::from_secs(15) {
+            } else if luce.is_none() && last_sync.elapsed() >= Duration::from_secs(15) {
                 Duration::from_millis(1)
             } else {
                 Duration::from_secs(2)
@@ -185,19 +285,19 @@ pub fn spawn_brightness_worker(data: SharedData, rx: Receiver<BrightnessCommand>
             // Flush debounced DDC/CI write (max ~22Hz so monitor I2C never clogs)
             if let Some(target) = pending_target {
                 if last_write.elapsed() >= Duration::from_millis(45) {
-                    if ddc.is_none() && last_open_try.elapsed() >= Duration::from_secs(5) {
+                    if luce.is_none() && last_open_try.elapsed() >= Duration::from_secs(5) {
                         last_open_try = Instant::now();
-                        if let Some((mon, _)) = DdcMonitor::apri() {
-                            ddc = Some(mon);
+                        if let Some((l, _)) = Luce::apri() {
+                            luce = Some(l);
                         }
                     }
-                    if let Some(ref mon) = ddc {
-                        if !mon.write_level(target) {
+                    if let Some(ref l) = luce {
+                        if !l.write_level(target) {
                             // Monitor handle stale (e.g. woke from sleep): reopen once and retry
-                            ddc = None;
-                            if let Some((fresh, _)) = DdcMonitor::apri() {
+                            luce = None;
+                            if let Some((fresh, _)) = Luce::apri() {
                                 let _ = fresh.write_level(target);
-                                ddc = Some(fresh);
+                                luce = Some(fresh);
                             }
                         }
                     }
@@ -208,24 +308,24 @@ pub fn spawn_brightness_worker(data: SharedData, rx: Receiver<BrightnessCommand>
             } else if last_sync.elapsed() >= Duration::from_secs(15) {
                 // Periodic sync in case brightness changed via physical monitor OSD
                 last_sync = Instant::now();
-                if ddc.is_none() {
-                    if let Some((mon, level)) = DdcMonitor::apri() {
-                        ddc = Some(mon);
+                if luce.is_none() {
+                    if let Some((l, level)) = Luce::apri() {
+                        luce = Some(l);
                         current_level = level;
                         if let Ok(mut guard) = data.lock() {
                             guard.brightness.available = true;
                             guard.brightness.level = level;
                         }
                     }
-                } else if let Some(ref mut mon) = ddc {
-                    if let Some(level) = mon.read_level() {
+                } else if let Some(ref mut l) = luce {
+                    if let Some(level) = l.read_level() {
                         current_level = level;
                         if let Ok(mut guard) = data.lock() {
                             guard.brightness.available = true;
                             guard.brightness.level = level;
                         }
                     } else {
-                        ddc = None;
+                        luce = None;
                     }
                 }
             }
@@ -252,5 +352,29 @@ mod tests {
         if let Some((_mon, level)) = DdcMonitor::apri() {
             assert!((0.0..=1.0).contains(&level));
         }
+    }
+
+    #[test]
+    fn il_pannello_sceglie_un_livello_che_ha() {
+        let pochi = [0, 20, 40, 60, 80, 100];
+        assert_eq!([vicino(&pochi, 0.29), vicino(&pochi, 0.31), vicino(&pochi, 1.4), vicino(&[], 0.5)], [20, 40, 100, 50]);
+        // Solo lettura; su un fisso non c'è
+        if let Some(l) = Pannello::apri().and_then(|p| p.leggi()) {
+            assert!((0.0..=1.0).contains(&l));
+        }
+    }
+
+    /// Cambia la luce di un passo e la rimette: `cargo test pannello_dal_vivo -- --ignored`
+    #[test]
+    #[ignore = "cambia per un attimo la luminosità del portatile"]
+    fn pannello_dal_vivo() {
+        let p = Pannello::apri().expect("pannello");
+        let prima = p.leggi().expect("lettura");
+        let altro = if prima < 0.5 { prima + 0.05 } else { prima - 0.05 };
+        assert!(p.scrivi(altro));
+        thread::sleep(Duration::from_millis(500));
+        let ora = p.leggi();
+        assert!(p.scrivi(prima));
+        assert!(ora.is_some_and(|o| (o - altro).abs() < 0.02), "{prima} {altro} {ora:?}");
     }
 }

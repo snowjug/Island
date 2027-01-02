@@ -309,6 +309,11 @@ pub fn spawn_media_worker(data: SharedData, rx: Receiver<MediaCommand>) {
 
         let mut posizione = Posizione { detta: 0.0, base: 0.0, da: Instant::now(), suona: false };
 
+        // VLC 3 Windows non lo vede: lo si cerca a parte, una volta al secondo
+        let mut vlc: Option<crate::vlc::Vlc> = None;
+        let mut da_vlc = false;
+        let mut giro = 0u32;
+
         loop {
             // Wake immediately on commands, otherwise poll every 250ms
             let first_cmd = match rx.recv_timeout(Duration::from_millis(250)) {
@@ -330,6 +335,21 @@ pub fn spawn_media_worker(data: SharedData, rx: Receiver<MediaCommand>) {
                 while let Ok(more) = rx.try_recv() {
                     cmds.push(more);
                 }
+            }
+
+            // I tasti vanno a chi si vede
+            if let Some(v) = vlc.as_ref().filter(|_| da_vlc && !cmds.is_empty()) {
+                for cmd in cmds.drain(..) {
+                    let tasto = match cmd {
+                        MediaCommand::PlayPause => crate::vlc::PLAY_PAUSA,
+                        MediaCommand::Next => crate::vlc::SUCCESSIVO,
+                        MediaCommand::Prev => crate::vlc::PRECEDENTE,
+                        MediaCommand::SeekRatio(_) => continue,
+                    };
+                    crate::vlc::comando(v.finestra, tasto);
+                }
+                // Al prossimo giro si guarda com'è andata
+                giro = 3;
             }
 
             if !cmds.is_empty() {
@@ -472,6 +492,16 @@ pub fn spawn_media_worker(data: SharedData, rx: Receiver<MediaCommand>) {
                     cached_accent = DEFAULT_ACCENT;
                     posizione.suona = false;
                 }
+            }
+
+            if giro % 4 == 0 {
+                vlc = crate::vlc::trova();
+            }
+            giro = giro.wrapping_add(1);
+            // Si mostra VLC quando suona, o quando non c'è altro; in pausa resta lui
+            da_vlc = vlc.as_ref().is_some_and(|v| !info.playing && !info.app.to_lowercase().contains("vlc") && (v.suona || !info.has_session || da_vlc));
+            if let Some(v) = vlc.as_ref().filter(|_| da_vlc) {
+                info = MediaInfo { has_session: true, playing: v.suona, title: v.titolo.clone(), source_app: "VLC".into(), app: v.exe.clone(), ..MediaInfo::default() };
             }
 
             if let Ok(mut guard) = data.lock() {

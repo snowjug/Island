@@ -86,15 +86,40 @@ fn sparito(p: &str) -> bool {
 }
 
 pub fn carica() -> Vec<Voce> {
-    let v: Vec<String> = base()
-        .and_then(|b| std::fs::read_to_string(b.join("ripiano.json")).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let (v, si_legge) = base().map_or((Vec::new(), false), |b| leggi_elenco(&b.join("ripiano.json")));
     let voci: Vec<Voce> = v.into_iter().filter(|p| !sparito(p)).take(MASSIMO).map(Voce::nuova).collect();
-    if let Some(d) = deposito() {
+    // Di un elenco che non si legge non si sa quali copie servono: non se ne butta nessuna
+    if let Some(d) = deposito().filter(|_| si_legge) {
         pulisci(&d, &voci, Duration::from_secs(24 * 3600));
     }
     voci
+}
+
+/// I percorsi salvati, e se si è riusciti a leggerli. Un elenco rovinato si tiene da parte: il prossimo
+/// salvataggio lo coprirebbe.
+fn leggi_elenco(f: &Path) -> (Vec<String>, bool) {
+    // Un antivirus o un backup possono tenerlo occupato un attimo
+    let letto = (0..10).find_map(|i| {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        match std::fs::read(f) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => None,
+            r => Some(r.ok()),
+        }
+    });
+    match letto {
+        // Non c'è ancora
+        Some(None) => (Vec::new(), true),
+        Some(Some(b)) => match serde_json::from_slice(&b) {
+            Ok(v) => (v, true),
+            Err(_) => {
+                let _ = std::fs::copy(f, f.with_extension("json.rotto"));
+                (Vec::new(), false)
+            }
+        },
+        None => (Vec::new(), false),
+    }
 }
 
 /// Butta le copie fatte dal ripiano e non più in elenco, passato un giorno: chi le ha ricevute potrebbe
@@ -339,7 +364,8 @@ fn effetto(ammessi: DROPEFFECT, buono: bool) -> DROPEFFECT {
 
 impl IDropTarget_Impl for Bersaglio_Impl {
     fn DragEnter(&self, o: Option<&IDataObject>, _: MODIFIERKEYS_FLAGS, pt: &POINTL, eff: *mut DROPEFFECT) -> windows::core::Result<()> {
-        let buono = !USCITA.load(Ordering::Relaxed) && o.is_some_and(ha_file);
+        // Col ripiano tolto non si vedrebbe più dove sono finiti
+        let buono = !USCITA.load(Ordering::Relaxed) && o.is_some_and(ha_file) && self.data.lock().is_ok_and(|g| g.config.schede.ripiano);
         self.buono.store(buono, Ordering::Relaxed);
         unsafe {
             *eff = effetto(*eff, buono);
@@ -530,6 +556,19 @@ mod tests {
         assert!(d.join("butta").exists(), "troppo recente");
         pulisci(&d, &voci, Duration::ZERO);
         assert!(d.join("tieni").exists() && !d.join("butta").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn un_elenco_che_non_si_legge_non_e_vuoto() {
+        let d = cartella("elenco");
+        let f = d.join("ripiano.json");
+        assert_eq!(leggi_elenco(&f), (Vec::new(), true), "non c'è ancora");
+        std::fs::write(&f, r#"["C:\\a.txt"]"#).unwrap();
+        assert_eq!(leggi_elenco(&f), (vec!["C:\\a.txt".into()], true));
+        std::fs::write(&f, [0u8; 64]).unwrap();
+        assert_eq!(leggi_elenco(&f), (Vec::new(), false));
+        assert_eq!(std::fs::read(d.join("ripiano.json.rotto")).unwrap(), [0u8; 64]);
         std::fs::remove_dir_all(&d).unwrap();
     }
 

@@ -56,6 +56,9 @@ impl Richiesta {
 
     /// Da quello che l'agente racconta al gancio: lo strumento che vuole usare e con che argomenti.
     pub fn dal_gancio(v: &Value) -> Option<Self> {
+        if let Some(nome) = v["toolName"].as_str().filter(|n| !n.is_empty() && !v["toolInput"].is_null()) {
+            return Some(Self::da_copilot(nome, &v["toolInput"]));
+        }
         let (nome, a) = (v["tool_name"].as_str().filter(|n| !n.is_empty())?, &v["tool_input"]);
         let s = |k: &str| a[k].as_str().unwrap_or_default();
         let acceso = |k: &str| !matches!(a[k], Value::Null | Value::Bool(false));
@@ -95,6 +98,27 @@ impl Richiesta {
             }
         };
         Some(r)
+    }
+
+    /// Copilot CLI: nomi suoi, e di un file le modifiche come le mostrerebbe git.
+    fn da_copilot(nome: &str, a: &Value) -> Self {
+        let s = |k: &str| a[k].as_str().unwrap_or_default();
+        match nome {
+            "bash" | "powershell" if !s("command").is_empty() => {
+                let di_piu = altri(a, &["command", "description", "mode", "initial_wait", "shellId"]);
+                Self::nuova(Che::Comando, &format!("{}{di_piu}", s("command")))
+            }
+            _ if !s("diff").is_empty() => {
+                let casa = std::env::var("USERPROFILE").unwrap_or_default();
+                let (modifiche, si_vedono) = da_diff(s("diff"), s("file_path"));
+                let file = in_casa(s("file_path"), &casa);
+                let mut r = Self::nuova(Che::File, &format!("{file}\n{modifiche}{}", altri(a, &["file_path", "diff"])));
+                r.intera &= si_vedono;
+                r
+            }
+            "web_fetch" if a.as_object().is_some_and(|o| o.len() == 1) && !s("url").is_empty() => Self::nuova(Che::Altro, s("url")),
+            _ => Self::nuova(Che::Altro, &format!("{nome}{}", altri(a, &[]))),
+        }
     }
 
     /// Dall'archivio di T3 Code: si sa cosa chiede, ma da lì non si può rispondere.
@@ -260,6 +284,43 @@ fn da_patch(p: &str, casa: &str) -> String {
     if testa.is_none() { p.into() } else { v.join("\n") }
 }
 
+/// Un diff di git ridotto a quello che cambia: le righe tolte e messe, più i file diversi da `file`. Dice anche se
+/// si vede tutto: di un file binario no.
+fn da_diff(diff: &str, file: &str) -> (String, bool) {
+    let (mut v, mut dentro, mut nuovo, mut si_vedono) = (Vec::<String>::new(), false, false, true);
+    let stesso = |x: &str| x.replace('/', "\\").eq_ignore_ascii_case(&file.replace('/', "\\"));
+    for l in diff.lines() {
+        if let Some(nomi) = l.strip_prefix("diff --git ") {
+            dentro = false;
+            match nomi.rsplit_once(" b/") {
+                Some((_, b)) if stesso(b) => {}
+                Some((_, b)) => v.push(format!("→ {b}")),
+                None => v.push(l.into()),
+            }
+        } else if l.starts_with("@@") {
+            dentro = true;
+        } else if dentro {
+            match l.chars().next() {
+                Some(c @ ('+' | '-')) => v.push(format!("{c} {}", &l[1..])),
+                Some(' ' | '\\') | None => {}
+                _ => v.push(l.into()),
+            }
+        } else if l == "--- /dev/null" || l == "--- a/dev/null" || l.starts_with("new file mode") || l.starts_with("create file mode") {
+            nuovo = true;
+        } else if l.starts_with("deleted file mode") {
+            v.push(tf("elimina {}", &[&file]));
+        } else if !(l.is_empty() || l.starts_with("index ") || l.starts_with("--- ") || l.starts_with("+++ ")) {
+            si_vedono &= !l.starts_with("Binary files") && !l.starts_with("GIT binary patch");
+            v.push(l.into());
+        }
+    }
+    if v.is_empty() {
+        // Niente di riconoscibile: si mostra com'è
+        v.push(if nuovo { tr("(file vuoto)").into() } else { diff.trim_end().into() });
+    }
+    (v.join("\n"), si_vedono)
+}
+
 /// Ebraico, arabo e le altre scritture da destra a sinistra.
 fn da_destra(c: char) -> bool {
     matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}' | '\u{10800}'..='\u{10fff}' | '\u{1e800}'..='\u{1efff}')
@@ -316,11 +377,21 @@ fn a_capo(testo: &str, colonne: usize) -> Vec<String> {
 pub const SI: &str = "si";
 pub const NO: &str = "no";
 
-/// Quello che il gancio risponde a Claude Code. `v` è la richiesta così come è arrivata: si approva quella e non altro.
+/// Quello che il gancio risponde a Claude Code, a Codex o a Copilot CLI. `v` è la richiesta così come è arrivata:
+/// si approva quella e non altro.
 pub fn risposta(v: &Value, detto: &str) -> Option<Value> {
+    const RIFIUTO: &str = "The user declined this request.";
+    // Copilot CLI vuole la decisione da sola
+    if v["toolName"].is_string() {
+        return match detto {
+            SI => Some(json!({ "behavior": "allow" })),
+            NO => Some(json!({ "behavior": "deny", "message": RIFIUTO })),
+            _ => None,
+        };
+    }
     let d = match detto {
         SI => json!({ "behavior": "allow" }),
-        NO => json!({ "behavior": "deny", "message": "The user declined this request." }),
+        NO => json!({ "behavior": "deny", "message": RIFIUTO }),
         n => {
             let i: usize = n.parse().ok()?;
             let q = &v["tool_input"]["questions"][0];
@@ -440,6 +511,30 @@ mod tests {
         assert_eq!(scheda(&lunga).modo, Modo::Leggi);
         assert!(Richiesta::da_t3("", "", &json!([q(2, false)]).to_string()).unwrap().che == Che::Domanda);
         assert!(Richiesta::da_t3("command", " ", "").is_none());
+    }
+
+    #[test]
+    fn di_copilot_si_legge_il_comando_e_la_modifica() {
+        let _g = crate::lingua::prova(crate::lingua::Lingua::Italiano);
+        // Come li manda davvero Copilot CLI 1.0.129
+        let g = |n: &str, a: Value| Richiesta::dal_gancio(&json!({ "hookName": "permissionRequest", "toolName": n, "toolInput": a })).unwrap();
+        let c = g("powershell", json!({ "command": "npm test", "description": "prove", "detach": true }));
+        assert_eq!((c.che, c.testo.as_str()), (Che::Comando, "npm test\ndetach: true"));
+        let modifica = "\ndiff --git a/C:/x/a.txt b/C:/x/a.txt\nindex 0000000..0000000 100644\n--- a/C:/x/a.txt\n+++ b/C:/x/a.txt\n@@ -1,2 +1,2 @@\n contorno\n-alpha\n+--- beta\n";
+        let e = g("edit", json!({ "file_path": "C:\\x\\a.txt", "diff": modifica }));
+        assert_eq!((e.che, e.testo.as_str(), e.intera), (Che::File, "C:\\x\\a.txt\n- alpha\n+ --- beta", true));
+        let vuoto = "\ndiff --git a/C:/x/n b/C:/x/n\ncreate file mode 100644\nindex 0000000..0000000\n--- a/dev/null\n+++ b/C:/x/n\n";
+        assert_eq!(g("edit", json!({ "file_path": "C:\\x\\n", "diff": vuoto })).testo, format!("C:\\x\\n\n{}", tr("(file vuoto)")));
+        // Un altro file nello stesso diff si vede, uno binario non si approva da qui
+        let due = format!("{modifica}diff --git a/C:/y b/C:/y\nBinary files a/C:/y and b/C:/y differ\n");
+        let r = g("edit", json!({ "file_path": "C:\\x\\a.txt", "diff": due }));
+        assert!(!r.intera && r.testo.contains("→ C:/y\nBinary files"), "{}", r.testo);
+        assert_eq!(g("web_fetch", json!({ "url": "https://a.it" })).testo, "https://a.it");
+        assert_eq!(g("github-create_issue", json!({ "title": "Ciao" })).testo, "github-create_issue\ntitle: Ciao");
+        let v = json!({ "toolName": "powershell", "toolInput": { "command": "ls" } });
+        assert_eq!(risposta(&v, SI), Some(json!({ "behavior": "allow" })));
+        assert_eq!(risposta(&v, NO).unwrap()["behavior"], "deny");
+        assert!(risposta(&v, "0").is_none());
     }
 
     #[test]

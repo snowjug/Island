@@ -146,22 +146,23 @@ impl Strumento {
             return false;
         }
         let (Some(casa), Some(exe)) = (self.casa().filter(|d| d.is_dir()), questo_programma()) else { return false };
-        self.scrivi(&casa.join(self.file), &exe, si, cfg.rispondi_codex).is_some()
+        self.scrivi(&casa.join(self.file), &exe, si, cfg).is_some()
     }
 
     /// Il file tutto nostro si chiamava come il programma di prima: chi l'aveva collegato resta collegato, a Island.
-    fn eredita(&self, casa: &Path, exe: &str, codex: bool) {
+    fn eredita(&self, casa: &Path, exe: &str, cfg: &AppConfig) {
         let vecchio = casa.join(self.file.replace("island-notch", "liquidnotch"));
         if vecchio.ends_with(self.file) {
             return;
         }
         let suo = std::fs::read_to_string(&vecchio).is_ok_and(|t| t.contains(OPZIONE) && t.contains(self.chiave));
-        if suo && self.scrivi(&casa.join(self.file), exe, true, codex).is_some() {
+        if suo && self.scrivi(&casa.join(self.file), exe, true, cfg).is_some() {
             let _ = std::fs::remove_file(vecchio);
         }
     }
 
-    fn scrivi(&self, p: &Path, exe: &str, si: bool, codex: bool) -> Option<()> {
+    fn scrivi(&self, p: &Path, exe: &str, si: bool, cfg: &AppConfig) -> Option<()> {
+        let codex = cfg.rispondi_codex;
         match self.modo {
             Modo::Voci(forma, eventi) => {
                 let prima = match std::fs::read(p) {
@@ -196,6 +197,11 @@ impl Strumento {
                     }
                     ganci.insert((*nome).into(), json!([g]));
                 }
+                if self.chiave == "copilot" && cfg.chiedono && cfg.rispondi && cfg.rispondi_copilot {
+                    if let Some(g) = permesso_copilot(exe) {
+                        ganci.insert("permissionRequest".into(), json!([g]));
+                    }
+                }
                 sostituisci(p, serde_json::to_string_pretty(&json!({ "version": 1, "hooks": ganci })).ok()? + "\n")
             }
             Modo::Plugin if si => {
@@ -208,6 +214,17 @@ impl Strumento {
             },
         }
     }
+}
+
+/// Copilot nega lo strumento se il gancio del permesso fallisce, anche quando il programma non c'è più: lo avvia
+/// cmd, che se manca non fa niente e che finisce sempre bene. None se cmd leggerebbe il percorso a modo suo.
+fn permesso_copilot(exe: &str) -> Option<Value> {
+    if exe.contains('%') || !exe.contains(' ') && exe.contains(['&', '^', '(', ')', ',', ';', '=']) {
+        return None;
+    }
+    let cmd = format!(r"{}\System32\cmd.exe", std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()));
+    let args = ["/d", "/c", "if", "exist", exe, exe, OPZIONE, "copilot", ASPETTA, "&", "exit", "/b", "0"];
+    Some(json!({ "type": "command", "exec": cmd, "args": args, "timeoutSec": PAZIENZA_COPILOT.as_secs() + 20 }))
 }
 
 fn questo_programma() -> Option<String> {
@@ -329,7 +346,7 @@ pub fn aggiorna_percorsi(cfg: &AppConfig) {
     let Some(exe) = questo_programma().filter(|_| !provvisorio()) else { return };
     for s in &STRUMENTI {
         let Some(casa) = s.casa().filter(|d| d.is_dir()) else { continue };
-        s.eredita(&casa, &exe, cfg.rispondi_codex);
+        s.eredita(&casa, &exe, cfg);
         if s.stato() == Stato::Acceso {
             s.collega(true, cfg);
         }
@@ -343,6 +360,8 @@ const PAZIENZA: u32 = 43_200;
 /// Codex intanto non chiede da nessun'altra parte. Dopo mezzo minuto dice al modello che il comando è ancora fermo, e
 /// quello può chiudere il giro: prima di allora deve tornare a chiedere da sé.
 const PAZIENZA_CODEX: Duration = Duration::from_secs(25);
+/// Anche Copilot CLI intanto non mostra la sua richiesta: dopo un minuto, la si fa lì.
+const PAZIENZA_COPILOT: Duration = Duration::from_secs(60);
 
 /// Il biglietto lasciato da un agente che aspetta.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -425,7 +444,12 @@ fn gancio(agente: &str, dico: &str, v: &Value) -> Option<()> {
     let cfg = crate::monitors::config::load_config();
     crate::lingua::imposta(cfg.lingua);
     let chiede = Richiesta::dal_gancio(v).filter(|_| cfg.chiedono);
-    let resta = dico == ASPETTA && cfg.rispondi && chiede.is_some() && (agente == "claude" || agente == "codex" && cfg.rispondi_codex);
+    let resta = dico == ASPETTA && cfg.rispondi && chiede.is_some() && match agente {
+        "claude" => true,
+        "codex" => cfg.rispondi_codex,
+        "copilot" => cfg.rispondi_copilot,
+        _ => false,
+    };
     let ospite = ambiente("CLAUDE_CODE_ENTRYPOINT").unwrap_or_default();
     let proc = Processi::adesso();
     let antenati = proc.antenati(std::process::id());
@@ -436,16 +460,34 @@ fn gancio(agente: &str, dico: &str, v: &Value) -> Option<()> {
     }
     // Se nessuno può vedere la domanda (`claude -p`) l'agente resterebbe fermo ad aspettare il gancio
     let pid = antenati.iter().copied().find(|p| proc.nome(*p).is_some_and(|n| !e_shell(n))).unwrap_or(0);
-    // Codex tace finché il gancio non finisce: chi lo sta guardando deve trovare la sua finestra, non un programma fermo
-    let finestra = finestra_di(&proc, pid).filter(|_| agente == "codex");
+    // Codex e Copilot tacciono finché il gancio non finisce: chi li sta guardando deve trovare la loro richiesta,
+    // non un programma fermo
+    let pazienza = match agente {
+        "codex" => Some(PAZIENZA_CODEX),
+        "copilot" => Some(PAZIENZA_COPILOT),
+        _ => None,
+    };
+    let finestra = finestra_di(&proc, pid).filter(|_| pazienza.is_some());
     let da = Instant::now();
-    let lascia = || agente == "codex" && (da.elapsed() > PAZIENZA_CODEX || !notch_aperto()
+    let lascia = || pazienza.is_some_and(|p| da.elapsed() > p || !notch_aperto()
         || finestra.is_none_or(|h| h == unsafe { GetForegroundWindow() } && davanti(&proc, pid)));
-    let resta = resta && if agente == "codex" { !lascia() } else { thread.is_some() || matches!(ospite.as_str(), "cli" | "claude-vscode") };
+    let diario = diario(s, &sessione, &sotto, campo(&["transcript_path"]));
+    let mut resta = resta && if pazienza.is_some() { !lascia() } else { thread.is_some() || matches!(ospite.as_str(), "cli" | "claude-vscode") };
+    if agente == "copilot" && dico == ASPETTA {
+        if resta {
+            let avvio: Vec<String> = antenati.iter().filter(|p| proc.nome(**p).is_some_and(|n| n == "copilot.exe" || n == "node.exe"))
+                .filter_map(|p| crate::copilot::riga_di_comando(*p)).collect();
+            resta = !crate::copilot::fa_da_se(v, diario.as_deref(), s.casa().as_deref(), &avvio);
+        }
+        // Quando mostra la sua richiesta avvisa da sé: qui si lascia un biglietto solo per rispondere
+        if !resta {
+            return Some(());
+        }
+    }
     let b = Biglietto {
         agente: agente.into(),
         cartella: campo(&["cwd"]).or_else(|| ambiente("GEMINI_CWD")).unwrap_or_default(),
-        diario: diario(s, &sessione, &sotto, campo(&["transcript_path"])),
+        diario,
         pid,
         nato: nascita(pid).unwrap_or(0),
         inizio: adesso_ms(),
@@ -455,7 +497,8 @@ fn gancio(agente: &str, dico: &str, v: &Value) -> Option<()> {
         chiede,
     };
     // Chi aspetta la risposta ha un biglietto per ogni richiesta: può farne due insieme
-    let p = dir.join(if resta { format!("{sua}-{:08x}.json", impronta(&v["tool_input"].to_string()) as u32) } else { format!("{sua}.json") });
+    let cosa = if v["toolInput"].is_null() { &v["tool_input"] } else { &v["toolInput"] };
+    let p = dir.join(if resta { format!("{sua}-{:08x}.json", impronta(&cosa.to_string()) as u32) } else { format!("{sua}.json") });
     std::fs::create_dir_all(&dir).ok()?;
     // Lo stesso gancio può essere scritto due volte, per tutti e per un progetto: ascolta il primo
     let gia = std::fs::read(&p).ok().and_then(|t| serde_json::from_slice::<Biglietto>(&t).ok()).and_then(|x| x.ascolta);
@@ -504,6 +547,11 @@ fn attendi(p: &Path, b: &Biglietto, lascia: impl Fn() -> bool) -> Option<String>
             return None;
         }
         if lascia() {
+            // Copilot segnala la sua richiesta da sé quando la mostra, e per quello che fa senza chiedere non ce n'è
+            if b.agente == "copilot" {
+                let _ = std::fs::remove_file(p);
+                return None;
+            }
             let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
             std::fs::write(&tmp, serde_json::to_string(&Biglietto { ascolta: None, ..b.clone() }).ok()?).ok()?;
             std::fs::rename(&tmp, p).ok()?;
@@ -704,6 +752,10 @@ fn finita(b: &Biglietto, r: &mut Ricordo, proc: &Processi, ora_ms: u64) -> bool 
         if b.diario.as_ref().is_some_and(|p| r.mosso_codex(eta, p)) {
             return true;
         }
+    } else if b.agente == "copilot" && b.ascolta.is_some() {
+        // Anche Copilot sta fermo finché il gancio ascolta, e il gancio si porta via il biglietto: se è rimasto
+        // senza, l'hanno chiuso
+        return b.ascolta.is_some_and(|(p, n)| nascita(p) != Some(n));
     } else if r.mosso(eta, b.diario.as_ref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len())) {
         return true;
     }
@@ -1242,6 +1294,14 @@ mod tests {
 
     const EXE: &str = r"C:\Program Files\L'app\Island.exe";
 
+    fn cfg() -> AppConfig {
+        AppConfig::default()
+    }
+
+    fn con_codex(si: bool) -> AppConfig {
+        AppConfig { rispondi_codex: si, ..cfg() }
+    }
+
     fn strumento(chiave: &str) -> &'static Strumento {
         STRUMENTI.iter().find(|s| s.chiave == chiave).unwrap()
     }
@@ -1260,19 +1320,19 @@ mod tests {
         let suo = "{\n  \"zeta\": 1,\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"suona.exe\"\n          }\n        ]\n      }\n    ]\n  },\n  \"alfa\": \"è\"\n}\n";
         for s in STRUMENTI.iter().filter(|s| matches!(s.modo, Modo::Voci(..))) {
             std::fs::write(&p, suo).unwrap();
-            s.scrivi(&p, EXE, true, false).unwrap();
+            s.scrivi(&p, EXE, true, &cfg()).unwrap();
             let v = leggi_json(&std::fs::read(&p).unwrap()).unwrap();
             assert!(ha_voci(&v, s.chiave), "{}", s.nome);
             assert_eq!(v["hooks"].to_string().matches("suona.exe").count(), 1, "{}", s.nome);
             // Due volte non raddoppia, e con il programma altrove cambia solo il percorso
             let una = std::fs::read(&p).unwrap();
-            s.scrivi(&p, EXE, true, false).unwrap();
+            s.scrivi(&p, EXE, true, &cfg()).unwrap();
             assert_eq!(std::fs::read(&p).unwrap(), una);
-            s.scrivi(&p, r"D:\qui.exe", true, false).unwrap();
+            s.scrivi(&p, r"D:\qui.exe", true, &cfg()).unwrap();
             let v = leggi_json(&std::fs::read(&p).unwrap()).unwrap();
             assert!(!v.to_string().contains("Program Files") && v.to_string().contains("qui.exe"));
             // Tolto, il file è identico a prima: stesso ordine, stesse voci sue
-            s.scrivi(&p, EXE, false, false).unwrap();
+            s.scrivi(&p, EXE, false, &cfg()).unwrap();
             assert_eq!(std::fs::read_to_string(&p).unwrap(), suo, "{}", s.nome);
             assert_eq!(std::fs::read_to_string(accanto(&p, "before-island")).unwrap(), suo);
         }
@@ -1284,7 +1344,7 @@ mod tests {
         let d = prova("codex");
         let p = d.join("hooks.json");
         let leggi = |si| {
-            strumento("codex").scrivi(&p, EXE, true, si).unwrap();
+            strumento("codex").scrivi(&p, EXE, true, &con_codex(si)).unwrap();
             let v = leggi_json(&std::fs::read(&p).unwrap()).unwrap();
             let g = &v["hooks"]["PermissionRequest"];
             assert_eq!(g.as_array().unwrap().len(), 1);
@@ -1295,9 +1355,9 @@ mod tests {
         assert_eq!(leggi(true), ("aspetta".into(), 45, Some(10)));
         assert_eq!(leggi(false).0, "chiede");
         // Agli altri non cambia niente
-        strumento("claude").scrivi(&p, EXE, true, false).unwrap();
+        strumento("claude").scrivi(&p, EXE, true, &cfg()).unwrap();
         let prima = std::fs::read(&p).unwrap();
-        strumento("claude").scrivi(&p, EXE, true, true).unwrap();
+        strumento("claude").scrivi(&p, EXE, true, &con_codex(true)).unwrap();
         assert_eq!(std::fs::read(&p).unwrap(), prima);
         // Si torna a guardare Codex: il gancio se ne va, ma l'attesa resta
         let io = std::process::id();
@@ -1317,7 +1377,7 @@ mod tests {
         for testo in ["{ // commento\n \"a\": 1 }", "{\"a\":", "[1]", "{\"hooks\": 3}", "{\"hooks\": {\"Stop\": {}, \"Notification\": {}, \"PermissionRequest\": {}}}"] {
             for s in STRUMENTI.iter().filter(|s| matches!(s.modo, Modo::Voci(..))) {
                 std::fs::write(&p, testo).unwrap();
-                assert!(s.scrivi(&p, EXE, true, false).is_none(), "{testo}");
+                assert!(s.scrivi(&p, EXE, true, &cfg()).is_none(), "{testo}");
                 assert_eq!(std::fs::read_to_string(&p).unwrap(), testo);
             }
         }
@@ -1332,11 +1392,11 @@ mod tests {
             let vecchio = casa.join(s.file.replace("island-notch", "liquidnotch"));
             std::fs::create_dir_all(vecchio.parent().unwrap()).unwrap();
             std::fs::write(&vecchio, format!("{OPZIONE} {}", s.chiave)).unwrap();
-            s.eredita(&casa, EXE, false);
+            s.eredita(&casa, EXE, &cfg());
             assert!(!vecchio.exists() && std::fs::read_to_string(casa.join(s.file)).unwrap().contains("Island.exe"), "{}", s.nome);
             // Con quel nome ma non nostro: resta
             std::fs::write(&vecchio, "di un altro").unwrap();
-            s.eredita(&casa, EXE, false);
+            s.eredita(&casa, EXE, &cfg());
             assert!(vecchio.exists());
         }
         let _ = std::fs::remove_dir_all(&d);
@@ -1356,13 +1416,45 @@ mod tests {
         let d = prova("nostri");
         for s in STRUMENTI.iter().filter(|s| !matches!(s.modo, Modo::Voci(..))) {
             let p = d.join(s.chiave).join(s.file);
-            s.scrivi(&p, EXE, true, false).unwrap();
+            s.scrivi(&p, EXE, true, &cfg()).unwrap();
             let t = std::fs::read_to_string(&p).unwrap();
             assert!(t.contains(r"C:\\Program Files\\L'app\\Island.exe") && t.contains(s.chiave) && !t.contains('@'), "{t}");
-            s.scrivi(&p, EXE, false, false).unwrap();
+            s.scrivi(&p, EXE, false, &cfg()).unwrap();
             assert!(!p.exists());
-            s.scrivi(&p, EXE, false, false).unwrap();
+            s.scrivi(&p, EXE, false, &cfg()).unwrap();
         }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn copilot_risponde_dal_notch_solo_se_glielo_si_chiede() {
+        let d = prova("copilot");
+        let p = d.join("island-notch.json");
+        let leggi = |exe: &str, si: bool| {
+            let c = AppConfig { rispondi_copilot: si, ..cfg() };
+            strumento("copilot").scrivi(&p, exe, true, &c).unwrap();
+            leggi_json(&std::fs::read(&p).unwrap()).unwrap()["hooks"]["permissionRequest"].clone()
+        };
+        assert!(leggi(EXE, false).is_null());
+        let g = &leggi(EXE, true)[0];
+        assert!(g["exec"].as_str().unwrap().to_lowercase().ends_with(r"\system32\cmd.exe"));
+        let args: Vec<&str> = g["args"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        assert_eq!(args, ["/d", "/c", "if", "exist", EXE, EXE, "--agente", "copilot", "aspetta", "&", "exit", "/b", "0"]);
+        assert!(g["timeoutSec"].as_u64().unwrap() > PAZIENZA_COPILOT.as_secs());
+        // Un percorso che cmd spezzerebbe non si scrive
+        assert!(leggi(r"C:\R&D\Island.exe", true).is_null() && !leggi(r"C:\Mie cose\R&D\Island.exe", true).is_null());
+
+        // Se non si aspetta più, la sua richiesta la fa lui: il biglietto va via
+        let io = std::process::id();
+        let b = Biglietto { agente: "copilot".into(), pid: io, nato: nascita(io).unwrap(), inizio: adesso_ms(), ascolta: Some((io, nascita(io).unwrap())), ..Default::default() };
+        let q = d.join("copilot-1.json");
+        std::fs::write(&q, serde_json::to_string(&b).unwrap()).unwrap();
+        let proc = Processi::adesso();
+        assert!(!finita(&b, &mut Ricordo::default(), &proc, adesso_ms()), "finché ascolta resta");
+        assert_eq!(attendi(&q, &b, || true), None);
+        assert!(!q.exists());
+        // Chi ascoltava è stato chiuso
+        assert!(finita(&Biglietto { ascolta: Some((io, 1)), ..b }, &mut Ricordo::default(), &proc, adesso_ms()));
         let _ = std::fs::remove_dir_all(&d);
     }
 

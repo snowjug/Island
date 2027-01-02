@@ -9,7 +9,7 @@
 ### Glance up &nbsp;→&nbsp; see who needs you &nbsp;→&nbsp; press Allow &nbsp;→&nbsp; stay in flow
 
 **Your AI agents, your music and your PC, in one piece of liquid glass.**<br>
-A native Windows 11 notch, written in Rust, that tells you when your coding agents need you, lets you answer Claude Code and Codex without switching windows, and keeps media, system stats, notifications and clipboard one hover away.
+A native Windows 11 notch, written in Rust, that tells you when your coding agents need you, lets you answer Claude Code, Codex and Copilot CLI without switching windows, and keeps media, system stats, notifications and clipboard one hover away.
 
 <br>
 
@@ -59,9 +59,9 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 
 <div align="center">
 
-| 🤖 **8 agents** | ✋ **1 click** | 📦 **~3 MB** | 🔒 **0 accounts** | 🧪 **192 tests** |
+| 🤖 **8 agents** | ✋ **1 click** | 📦 **~3 MB** | 🔒 **0 accounts** | 🧪 **204 tests** |
 |:---:|:---:|:---:|:---:|:---:|
-| in the terminal,<br>plus every chat in T3 Code | to Allow or Deny<br>Claude Code | one exe,<br>no installer | no sign-in,<br>no telemetry | passing on Windows<br>in GitHub Actions |
+| in the terminal,<br>plus every chat in T3 Code | to Allow or Deny<br>what an agent asks | one exe,<br>no installer | no sign-in,<br>no telemetry | passing on Windows<br>in GitHub Actions |
 
 </div>
 
@@ -70,7 +70,7 @@ A native Windows 11 notch, written in Rust, that tells you when your coding agen
 | | Tabbing between windows | **With Island** |
 |---|---|---|
 | **Who needs me?** | Alt-tab through every terminal | That agent's bubble turns amber with a **?** and the notch glows |
-| **Approving a command** | Find the window, read, type | Read it in full on the notch, press **Allow** or **Deny** (Claude Code, Codex) |
+| **Approving a command** | Find the window, read, type | Read it in full on the notch, press **Allow** or **Deny** (Claude Code, Codex, Copilot CLI) |
 | **Who has finished?** | Open each chat to see | A green dot stays until you open that chat (T3 Code) |
 | **How much limit is left?** | Open each tool's usage view | Session and weekly limits in the pill |
 | **Getting back there** | Hunt for the right tab | One click brings the window forward, on the right Windows Terminal tab |
@@ -172,7 +172,7 @@ Point at a bubble to see which chat it is and for how long; click it to go there
 | **Codex** (terminal and app) | ✅ | ✅ opt-in | hook in `.codex\hooks.json`, approved once with `/hooks` |
 | **Antigravity CLI** | ✅ | | reads the terminal's title; on by default, changes nothing |
 | **Gemini CLI** | ✅ | | hook in `.gemini\settings.json` |
-| **Copilot CLI** | ✅ | | `.copilot\hooks\island-notch.json` |
+| **Copilot CLI** | ✅ | ✅ opt-in | `.copilot\hooks\island-notch.json` |
 | **OpenCode** | ✅ | | `.config\opencode\plugin\island-notch.js` |
 | **Kilo Code CLI** | ✅ | | `.config\kilo\plugin\island-notch.js` |
 | **Qwen Code** | ✅ | | hook in `.qwen\settings.json` |
@@ -190,6 +190,7 @@ The **working**, **done** and **error** states come from T3 Code. Agents in a pl
 
 - **Claude Code** asks in the notch and in its own window at the same time: answer wherever you like. Sessions already open when you connect it (or update) need a restart.
 - **Codex** doesn't show its own question while the notch waits, so *Answer Codex too* starts off. It hands the question back after 25 seconds, or as soon as you switch to Codex.
+- **Copilot CLI** works the same way, so *Answer Copilot too* also starts off. It hands the question back after a minute, or as soon as you switch to its terminal. It stays out of the way in allow-all and autopilot sessions and for things Copilot does without asking, and moving or deleting Island never blocks Copilot.
 - Most agents don't say when you've answered, so the notch works it out from the session log. After you approve a long command, the light can take about five seconds to go out.
 - The config folders follow `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME` and `XDG_CONFIG_HOME` when they are set.
 
@@ -221,7 +222,7 @@ The **working**, **done** and **error** states come from T3 Code. Agents in a pl
 </td>
 <td width="50%" align="center" valign="top">
 <img src="docs/media.png" alt="Media page with lyrics" width="100%">
-<br><sub><b>Media.</b> Anything Windows can see: Spotify, browsers, players. Optional lyrics in time with the music.</sub>
+<br><sub><b>Media.</b> Anything Windows can see, plus VLC: Spotify, browsers, players. Optional lyrics in time with the music.</sub>
 </td>
 </tr>
 <tr>
@@ -374,7 +375,7 @@ sequenceDiagram
   end
 ```
 
-The hook is `Island.exe --agente`: the same executable, started by the agent. It never opens a second notch, and if nobody could see the question (`claude -p`) it doesn't keep the agent waiting.
+The hook is `Island.exe --agente`: the same executable, started by the agent. It never opens a second notch, and if nobody could see the question (`claude -p`) it doesn't keep the agent waiting. Codex and Copilot CLI work the same way, except that they wait for the hook before asking in their own window.
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -392,7 +393,8 @@ The hook is `Island.exe --agente`: the same executable, started by the agent. It
 | Drag a file onto it | Put it on the shelf |
 | Drag a notification sideways | Throw it away |
 | Drag the timer's ring | Set the minutes |
-| Right-click it | Settings, hide, keep open, quit |
+| Right-click it or its icon near the clock | Settings, hide, keep open, quit |
+| Click the icon near the clock | Open the settings, or bring a hidden notch back |
 | Open `Island.exe` again | Open the settings |
 
 Just passing over it doesn't open it, so you can reach a bubble or an alert without the panel getting in the way.
@@ -470,7 +472,7 @@ No account, no telemetry ([privacy policy](PRIVACY.md)). Island goes online for 
 
 - **Clipboard history** is kept in memory and gone when you quit. Items a password manager marks as private are never read.
 - **AI limits** are read from files T3 Code, Claude Code and Codex already keep. Your accounts and tokens are never touched.
-- **Agent notes** hold which agent, folder, time, session log path and the question, and are deleted once answered. Of the log, only its size is read.
+- **Agent notes** hold which agent, folder, time, session log path and the question, and are deleted once answered. Of the log, only its size is read. With *Answer Copilot too* on, Island also reads Copilot's session log and saved approvals, to tell whether it would ask at all.
 - **T3 Code**'s database is only read.
 - **Screen text** is read by Windows; the picture is never saved or sent.
 - **Notifications** are read from a temporary copy of Windows' notification database, deleted right after each read.
@@ -521,6 +523,7 @@ Names and comments in the source are in Italian. This is the translation.
 | | `state.rs` · `config.rs` | Shared state and settings |
 | | `monitors.rs` | Starts the background workers, hardware stats and weather |
 | **Agents** | `attese.rs` *(waits)* | Terminal agent hooks and answers |
+| | `copilot.rs` | When Copilot CLI would ask at all |
 | | `richiesta.rs` *(request)* | What an agent asks and how it is answered |
 | | `t3.rs` | T3 Code chats |
 | | `agenti.rs` *(agents)* | Usage limits |
@@ -531,8 +534,8 @@ Names and comments in the source are in Italian. This is the translation.
 | | `theme.rs` · `caratteri.rs` *(fonts)* · `icone.rs` · `iconapp.rs` · `loghi.rs` *(logos)* | Sizes, colours, fonts, icons and logos |
 | **Panel** | `casa.rs` *(home)* · `voci.rs` *(items)* | Home page and what the pill shows |
 | | `notifications.rs` · `pile.rs` *(stacks)* · `avvisi.rs` | Notifications, grouping and clicks |
-| | `media.rs` · `parole.rs` *(words)* | Media and lyrics |
-| | `audio.rs` · `brightness.rs` · `notturna.rs` *(night)* | Volume, brightness, night light |
+| | `media.rs` · `vlc.rs` · `parole.rs` *(words)* | Media and lyrics |
+| | `audio.rs` · `brightness.rs` · `notturna.rs` *(night)* | Volume, brightness (monitor or laptop screen), night light |
 | | `appunti.rs` *(clipboard)* · `ripiano.rs` *(shelf)* | Clipboard history and file shelf |
 | | `testo.rs` *(text)* · `timer.rs` | Screen text and timers |
 | **System** | `eventi.rs` *(events)* | Live alerts and downloads |

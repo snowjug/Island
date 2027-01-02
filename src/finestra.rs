@@ -373,12 +373,23 @@ fn pagina(sez: usize, f: &Fatti) -> Vec<Gruppo> {
                 ia.push(Riga::new("sparkle", tr("Luce quando aspetta te"), tr("Il bordo resta acceso finché un agente non ha la tua risposta"), Interruttore(c.avvisa.attesa), Config(|c, _| c.avvisa.attesa = !c.avvisa.attesa)).se(qualcuno));
                 ia.push(Riga::new("eye", tr("Mostra cosa chiedono"), tr("Il comando, il file o la domanda, sotto a chi aspetta"), Interruttore(c.chiedono), Config(|c, _| c.chiedono = !c.chiedono)).se(qualcuno));
                 let collegato = |n: &str| f.terminale.iter().any(|t| STRUMENTI[t.0 as usize].nome == n && t.1 == Stato::Acceso);
-                let (claude, codex) = (collegato("Claude Code"), collegato("Codex"));
-                let spiega = if claude { tr("Consenti, nega o scegli: per Claude Code, anche dentro T3 Code") } else { tr("Prima collega Claude Code qui sotto") };
-                ia.push(Riga::new("check-circle", tr("Rispondi dal notch"), spiega, Interruttore(c.rispondi && (claude || codex)), Config(|c, _| c.rispondi = !c.rispondi)).se(c.chiedono && (claude || codex)));
+                let (claude, codex, copilot) = (collegato("Claude Code"), collegato("Codex"), collegato("Copilot CLI"));
+                let spiega = if claude {
+                    tr("Consenti, nega o scegli: per Claude Code, anche dentro T3 Code")
+                } else if codex || copilot {
+                    tr("Consenti o nega senza tornare al terminale")
+                } else {
+                    tr("Prima collega un agente qui sotto")
+                };
+                let qui = claude || codex || copilot;
+                ia.push(Riga::new("check-circle", tr("Rispondi dal notch"), spiega, Interruttore(c.rispondi && qui), Config(|c, _| c.rispondi = !c.rispondi)).se(c.chiedono && qui));
                 if codex {
                     ia.push(Riga::new("logo:openai", tr("Rispondi anche a Codex"), tr("Se guardi altro hai 25 secondi per farlo da qui. Riapprovalo con /hooks"),
                         Interruttore(c.rispondi && c.rispondi_codex), Config(|c, _| c.rispondi_codex = !c.rispondi_codex)).se(c.chiedono && c.rispondi));
+                }
+                if copilot {
+                    ia.push(Riga::new("logo:copilot", tr("Rispondi anche a Copilot"), tr("Se guardi altro hai un minuto per farlo da qui. Vale per le sessioni nuove"),
+                        Interruttore(c.rispondi && c.rispondi_copilot), Config(|c, _| c.rispondi_copilot = !c.rispondi_copilot)).se(c.chiedono && c.rispondi));
                 }
                 v.push(g("", ia));
             }
@@ -1310,10 +1321,12 @@ impl Fin {
                 let riga = self.riga(i).filter(|r| r.attiva)?;
                 match riga.fai {
                     Fai::Config(f) => {
-                        let prima = self.fatti.cfg.rispondi_codex;
+                        // Questi cambiano anche i ganci scritti per gli agenti
+                        let ganci = |c: &AppConfig| (c.chiedono, c.rispondi, c.rispondi_codex, c.rispondi_copilot);
+                        let prima = ganci(&self.fatti.cfg);
                         crate::cambia_config(&self.data, &self.cmd, |c| f(c, n as usize));
                         let cfg = self.data.lock().map(|g| g.config.clone()).unwrap_or_default();
-                        if cfg.rispondi_codex != prima {
+                        if ganci(&cfg) != prima {
                             crate::attese::aggiorna_percorsi(&cfg);
                         }
                     }

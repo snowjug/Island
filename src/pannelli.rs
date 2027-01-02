@@ -1208,23 +1208,25 @@ impl Renderer {
         }
         self.barre(dx, y + 30.0, 26.0, m, acc);
 
-        // Avanzamento
-        let by = y + 105.0;
-        let g = m.hover[HitId::MediaScrubber as usize];
-        let (b0, b1) = (sx + 42.0, dx - 42.0);
-        let bh = 6.0 + 4.0 * g;
-        self.pieno(r(b0, by - bh * 0.5, b1 - b0, bh), bh * 0.5, bianco(0.18));
-        let v = m.media_bar.clamp(0.0, 1.0);
-        if v > 0.002 {
-            self.pieno(r(b0, by - bh * 0.5, bh + (b1 - b0 - bh) * v, bh), bh * 0.5, bianco(0.78 + 0.2 * g));
-        }
-        let ora = v * me.duration_secs;
-        self.testo(&mmss(ora), r(sx, by - 10.0, 40.0, 20.0), 11.0, M, Sx, bianco(T2));
-        self.testo(&format!("-{}", mmss(me.duration_secs - ora)), r(dx - 40.0, by - 10.0, 40.0, 20.0), 11.0, M, Dx, bianco(T2));
-        let q = r(b0, by - 12.0, b1 - b0, 24.0);
-        self.zona(ok && me.can_seek, q, HitId::MediaScrubber);
-        if ok {
-            self.scrubber_rect = Some(q);
+        // Avanzamento: di VLC, o di una diretta, non si sa quanto dura
+        if me.duration_secs > 0.5 {
+            let by = y + 105.0;
+            let g = m.hover[HitId::MediaScrubber as usize];
+            let (b0, b1) = (sx + 42.0, dx - 42.0);
+            let bh = 6.0 + 4.0 * g;
+            self.pieno(r(b0, by - bh * 0.5, b1 - b0, bh), bh * 0.5, bianco(0.18));
+            let v = m.media_bar.clamp(0.0, 1.0);
+            if v > 0.002 {
+                self.pieno(r(b0, by - bh * 0.5, bh + (b1 - b0 - bh) * v, bh), bh * 0.5, bianco(0.78 + 0.2 * g));
+            }
+            let ora = v * me.duration_secs;
+            self.testo(&mmss(ora), r(sx, by - 10.0, 40.0, 20.0), 11.0, M, Sx, bianco(T2));
+            self.testo(&format!("-{}", mmss(me.duration_secs - ora)), r(dx - 40.0, by - 10.0, 40.0, 20.0), 11.0, M, Dx, bianco(T2));
+            let q = r(b0, by - 12.0, b1 - b0, 24.0);
+            self.zona(ok && me.can_seek, q, HitId::MediaScrubber);
+            if ok {
+                self.scrubber_rect = Some(q);
+            }
         }
 
         // Comandi

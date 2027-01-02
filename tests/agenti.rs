@@ -105,6 +105,26 @@ fn una_versione_vecchia_non_passa_le_opzioni() {
     let _ = std::fs::remove_dir_all(&casa);
 }
 
+/// Copilot CLI nega lo strumento se il gancio del permesso fallisce: deve finire sempre bene e zitto, anche quando
+/// il programma non c'è più, e senza un notch aperto non deve trattenerlo.
+#[test]
+fn il_permesso_di_copilot_non_blocca_mai() {
+    let (casa, exe) = programma("copilot");
+    std::fs::create_dir_all(casa.join("IslandNotch")).unwrap();
+    std::fs::write(casa.join("IslandNotch").join("config.json"), r#"{"rispondi_copilot":true}"#).unwrap();
+    let detto = r#"{"sessionId":"s-1","cwd":"C:\\x","toolName":"powershell","toolInput":{"command":"npm test"}}"#;
+    let qui = exe.to_str().unwrap();
+    for programma in [qui.to_string(), format!("{qui}.sparito")] {
+        // Come lo scrive il programma nel file dei ganci
+        let mut c = Command::new("cmd.exe");
+        c.args(["/d", "/c", "if", "exist", &programma, &programma, "--agente", "copilot", "aspetta", "&", "exit", "/b", "0"]);
+        let o = dillo(c, &casa, detto);
+        assert!(o.status.success() && o.stdout.is_empty() && o.stderr.is_empty(), "{programma}: {o:?}");
+        assert!(biglietti(&casa).is_empty(), "{programma}");
+    }
+    let _ = std::fs::remove_dir_all(&casa);
+}
+
 #[test]
 fn quello_che_non_si_capisce_non_fa_danni() {
     let (casa, exe) = programma("strano");

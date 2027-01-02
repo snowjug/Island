@@ -714,6 +714,11 @@ pub fn spawn_background_workers(data: SharedData) -> Sender<BackendCommand> {
 
                 let (ram_used, ram_total, ram_pct) = read_ram();
 
+                // NVML può cadere per un attimo (driver aggiornato, scheda spenta): ogni minuto si riprova
+                if nvml.is_none() && tick % 40 == 39 {
+                    nvml = NvmlClient::try_load();
+                }
+
                 let gpu = if let Some(ref client) = nvml {
                     match client.poll() {
                         Some(stats) => stats,

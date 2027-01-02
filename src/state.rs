@@ -108,6 +108,8 @@ pub struct AppConfig {
     pub rispondi: bool,
     /// Anche a Codex, che intanto non mostra la sua finestra: per questo va acceso apposta
     pub rispondi_codex: bool,
+    /// Anche a Copilot CLI, che intanto non mostra la sua richiesta: pure questo va acceso apposta
+    pub rispondi_copilot: bool,
     /// Copiare il testo da una zona dello schermo
     pub testo: bool,
     /// 0 = nessuna, poi l'indice in `scorciatoia::PER_IL_TESTO`
@@ -361,6 +363,7 @@ impl Default for AppConfig {
             chiedono: true,
             rispondi: true,
             rispondi_codex: false,
+            rispondi_copilot: false,
             testo: true,
             scorciatoia_testo: 0,
             scorciatoia_notifiche: 0,
