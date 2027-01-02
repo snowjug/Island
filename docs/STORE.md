@@ -32,13 +32,13 @@ The Store signs the package, so installs show no SmartScreen warning. Individual
 
 > Island is a small glass notch at the top of your screen. It stays out of the way until you need it.
 >
-> • A bubble for each AI coding agent (Claude Code, Codex, Gemini CLI, Copilot CLI and more): working, done, or
-> waiting for you.
+> • See which AI coding agent is waiting for you (Claude Code, Codex, Gemini CLI, Copilot CLI and more). With T3 Code,
+> also see which are working or done.
 > • Allow or Deny what Claude Code, Codex or Copilot CLI wants to do, right from the notch, after reading all of it.
-> • Music and lyrics, volume and per-app mixer, system temperatures, notifications, clipboard, timer, and copying text
-> from anything on screen.
+> • Music and lyrics, volume and per-app mixer, system stats, notifications, clipboard, timer, and copying text from
+> anything on screen.
 >
-> Free and open source. No account, no telemetry.
+> Free and open source. No account, no telemetry. The AI agent features need those developer tools installed.
 
 **Restricted capability `runFullTrust`** (Partner Center asks why):
 
@@ -47,8 +47,9 @@ The Store signs the package, so installs show no SmartScreen warning. Individual
 
 **Notes for certification**
 
-> No account or setup is needed. Move the pointer to the top centre of the screen to open the panel; right-click the
-> notch or its tray icon for settings. The AI agent features need third-party developer tools and can be skipped.
+> No account or setup is needed. There is no main window: after launch a small pill appears at the top centre of the
+> primary screen. Move the pointer to it to open the panel. Right-click the pill or its tray icon for settings. The AI
+> agent features need third-party developer tools and can be skipped.
 
 ## What differs in the Store version
 
